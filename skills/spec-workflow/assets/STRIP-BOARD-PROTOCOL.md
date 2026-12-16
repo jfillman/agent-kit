@@ -23,6 +23,8 @@ Collections:
   closed, about 30 tokens each. It exists so that a session does not have to list `strips`; the page does not read it.
   - Change one entry without resending the others: `merge` with `{strips: {"Y-12": {...}}}` to add or change it, and
     `{strips: {"Y-12": {"__delete__": true}}}` to remove it.
+  - A merge keeps the fields that it leaves out. When a strip stops needing the owner, merge
+    `{strips: {"Y-12": {"needs": {"__delete__": true}}}}`; an entry sent without `needs` would keep `needs: true`.
   - Write it in the same `db_write` as any write that opens or closes a strip, or changes its state, priority, title or
     whether it needs the owner.
   - It replaces `meta/index` of v4, a list that had to be sent whole (about 1,300 tokens) for every change. See "Moving
