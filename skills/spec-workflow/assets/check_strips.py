@@ -5,7 +5,7 @@ Usage:
     python3 ~/.claude/skills/spec-workflow/assets/check_strips.py strip.json [more.json ...]
     echo '{"id":"Y-1",...}' | python3 ~/.claude/skills/spec-workflow/assets/check_strips.py -
 
-Each input is one strip as a JSON object, a JSON list of strips, or JSON lines (one strip per line, as the db_ tools
+Each input is one strip or one `log` entry as a JSON object, a JSON list of strips, or JSON lines (one strip per line, as the db_ tools
 print them; a line of the form {"id":..., "data": {...}} is unwrapped). Prints one line per problem and exits 1 if
 there is any, 0 if every strip conforms.
 
@@ -41,6 +41,39 @@ def _time(value):
         return None
     # Machine times are UTC with a zone (date -u +%Y-%m-%dT%H:%M:%SZ); one without a zone is reported, not guessed.
     return t if t.tzinfo is not None else None
+
+
+LOG_KINDS = {"shipped", "result", "finding", "problem", "progress"}
+
+
+def log_problems(e, now=None):
+    """Problems of one `log` entry: what the owner reads in Latest."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    out = []
+    text = e.get("text")
+    if not isinstance(text, str) or not text.strip():
+        out.append("a log entry needs text; the page shows nothing else")
+    elif len(text) > 320:
+        out.append(f"text is {len(text)} characters; keep it to one or two sentences and put the rest in detail")
+    if e.get("kind") not in LOG_KINDS:
+        out.append(f"kind is one of {', '.join(sorted(LOG_KINDS))}, not {e.get('kind')!r}")
+    for field in ("strip", "by"):
+        if not e.get(field):
+            out.append(f"{field} is missing")
+    at = _time(e.get("at"))
+    if at is None:
+        out.append("at is not an ISO time with a zone")
+    elif at > now + SKEW:
+        out.append("at is in the future")
+    unknown = set(e) - {"at", "strip", "kind", "text", "by", "detail", "links"}
+    if unknown:
+        out.append(f"the page does not show {', '.join(sorted(unknown))}")
+    return out
+
+
+def is_log(d):
+    """A log entry names the strip it is about; a strip has an id of its own."""
+    return "at" in d and ("strip" in d or "text" in d) and "state" not in d
 
 
 def problems(s, now=None):
@@ -199,8 +232,9 @@ def main(argv):
     for path in paths:
         text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
         for s in _strips(text):
-            for p in problems(s):
-                print(f"{s.get('id', '?')}: {p}")
+            log = is_log(s)
+            for p in log_problems(s) if log else problems(s):
+                print(f"{'log entry ' + str(s.get('strip', '?')) if log else s.get('id', '?')}: {p}")
                 bad += 1
     return 1 if bad else 0
 

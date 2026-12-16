@@ -50,6 +50,14 @@ class Kit(unittest.TestCase):
         self.assertIn('id="c-7"', page)
         self.assertIn("Refund dry run", page)
 
+    def test_the_page_groups_states_as_check_spec_does(self):
+        sys.path.insert(0, str(ASSETS))
+        import check_spec
+        for p in PAGES:
+            table = re.search(r"var PK = \{(.*?)\};", (ASSETS / p).read_text(), re.S).group(1)
+            page = {w: k for k, ws in re.findall(r"(\w+):\[(.*?)\]", table) for w in re.findall(r'"([\w-]+)"', ws)}
+            self.assertEqual(page, check_spec.GROUP, p)
+
     def test_the_skills_name_no_project(self):
         """The skills serve any project: what belongs to one goes in that project's own instructions."""
         names = re.compile(r"clearance|hangar|jfillman|james", re.I)

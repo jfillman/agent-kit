@@ -666,8 +666,8 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     });
   }
 
-  var PK = {done:["done","live","verified","closed","complete"], built:["merged","released","built"],
-            active:["running","review","building","in-progress","verifying","fix-open"], blocked:["blocked"],
+  var PK = {done:["done","live","verified","closed","complete"], built:["merged","released","built","unverified"],
+            active:["running","review","building","in-progress","verifying","fix-open"], blocked:["blocked","owner"],
             later:["later","deferred","trigger","on-trigger","dropped","parked","superseded","withdrawn"]};
   function pkClass(st){ st=String(st||"").toLowerCase(); for(var k in PK){ if(PK[k].indexOf(st)>=0) return k; } return "todo"; }
   function tally(pkgs){ var t={done:0,built:0,active:0,blocked:0,todo:0,later:0}; pkgs.forEach(function(p){ t[pkClass(p.state)]++; }); t.total=t.done+t.built+t.active+t.blocked+t.todo; return t; }
