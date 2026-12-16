@@ -22,52 +22,28 @@ a package can name its strip (`strip=` in the package line).
 
 ## Strip Board
 
-Read `assets/STRIP-BOARD-PROTOCOL.md` in full before using a board. It defines strip kinds, states, fields and the
-rules (read the board every turn, never ask a question only in chat, chat stays short and names strip ids).
-Protocol v4 in brief: chat is at most six lines at the end of a turn, with no diffs, outputs, hand-backs or
-strip contents (they go to `log`); tools are `db_get`/`db_query`/`db_write` (`ops`, `ifVersion`); events are queried
-from the last `at` seen, never listed; a message to another session is an `M` strip plus its `meta/index` entry plus an
-`events` document on that session's board, in one write; clean an index over 40 open entries before other work; `needs` is for the owner only, never on a message
-to another agent, and is cleared in the same write that closes a strip.
+**Read `assets/STRIP-BOARD-PROTOCOL.md` in full before using a board.** It is the rule book: strip kinds and fields, how to
+read a board cheaply, what goes in the log and what in chat, merge strips, messages between sessions, and the 24 hour
+limit on a session. This page does not repeat it. What follows is only how to begin.
 
-- **Existing program:** find its board URL in memory or by `Artifact` `action: "list"`, then `get` docs `meta/board`
-  and `meta/index` with `db_get`, and query `events` since the last one seen with `db_query`. Never list `strips` (protocol v4).
-- **New program:** publish `assets/strip-board.html` as a new Artifact with `capabilities {"db": {}}`, write
-  `meta/board` {program, focus, updated, session, protocol: 4} and `meta/index`, seed strips, and save the URL to memory.
-- **Who works a board:** only the session the owner started for that program. Creating or converting a spec and
-  seeding its board is NOT taking on the work: leave `meta/board.session` as "none (unwatched)", set the focus to
-  "PAUSED: no session is working this program", create no board-check cron for it, and start nothing from answers on
-  it. An answered ask on a board no session owns is kept for the session that later takes the program on. When a
-  session does own a board, `meta/board.session` names it and the focus says the board is being watched, so the
-  owner can see on the page whether answering a strip will start work.
-- **Every session lasts at most 24 hours**: at start write `session_started` and `session_ends`
-  (+24 h) into `meta/board` and create a one-shot session-only cron at +22 h to wrap up; by +24 h the work is finished or
-  parked, the board is current, the handoff file is written and named in `meta/board.session`, and the owner is told.
-  Running longer needs the owner's yes on an `A` strip raised before +22 h (the case, what stopping would lose, the new
-  end time); no answer means wrap up. A yes moves `session_ends` and replaces the cron (new end - 2 h). Steps: protocol, "Session lifetime: 24 hours".
-- **Every session (protocol v4, token-lean):** no session lists `strips`, not even at its start (one full listing
-  of a busy board cost about 87,000 tokens). At start, `get` `meta/board` and `meta/index` (one short line per open
-  strip) and query `events` since the last `at` seen; `get` a strip only when about to act on it, and update `meta/index` in the same batch as
-  any write that opens, closes or retitles a strip. Then a session-only cron every 30 min (off-minute) lists only
-  the `events` collection, `get`s just the strips with new events, and stays silent when nothing changed. Keep
-  strips short: `now`, `needs.action` and `next` one line each, detail in `log`. Progress goes to the `log` collection, not chat; owner waits go in a strip's
-  `needs` field; a PR the owner must merge gets its own `yours` strip whose `needs.cmd` is the exact
-  `gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <sha>` (protocol, "Merge strips"); the page archives closed strips after a week. A v1 board (no events/log/archive) is migrated by
-  republishing `assets/strip-board.html` to its `url` and archiving its closed strips.
+- **Existing program:** find its board URL in memory or with `list_artifacts`, then follow "Agent loop", step 1.
+- **New program:** publish `assets/strip-board.html` as a new artifact with `capabilities {"db": {}}`, write `meta/board`
+  (`program`, `focus`, `updated`, `session`, `protocol: 5`) and `meta/open`, seed the strips, seed `plan` with
+  `check_spec.py --plan` and `meta/waves` from the spec's waves table, and save the URL to memory.
+- **Only the session the owner started for a program works its board.** Writing a spec and seeding its board is not taking
+  on the work: leave `meta/board.session` as "none (unwatched)", set the focus to "PAUSED: no session is working this
+  program", create no cron for it, and start nothing from answers on it. They are kept for the session that takes it on.
 - **Check every strip before writing it:** `python3 ~/.claude/skills/spec-workflow/assets/check_strips.py <file>` (or `-`
-  for stdin), and fix what it prints.
-- To change the board's page for an existing board, publish the edited file with that board's `url`. The data is
-  separate from the page and is kept.
-
-- **Progress view:** seed the `plan` collection (one doc per series) and `meta/waves` from the spec's series and
-  waves table (see the protocol), and update a package's entry when its state changes.
-- **In a chat session without cron or background agents:** there is no recurring check. Read `events` at the start of
-  each turn instead, and keep `meta/board.running` empty, so the status line doesn't claim work is running.
+  for stdin), and fix what it prints. It checks log entries too.
+- **To change the page of an existing board,** publish the edited file to that board's `url`. The data is separate and is kept.
+- **In a chat session without cron or background agents** there is no recurring check. Read `events` at the start of each
+  turn instead, and keep `meta/board.running` empty, so the status line does not claim that work is running.
 
 ## Spec Sheet (the published page)
 
 The spec format itself is the spec-sheet skill's. `assets/SPEC-FORMAT.md` is a copy kept for sessions without it.
 
+    python3 assets/check_spec.py <spec.md>                 # ids, statuses, dependencies, waves; fix every error
     python3 assets/build_spec.py <spec.md> <spec.html>     # needs markdown-it-py; template must sit beside the script
 
 - Keep each spec's `spec.md` somewhere durable (a project folder or repo), build `spec.html` next to it, publish it.

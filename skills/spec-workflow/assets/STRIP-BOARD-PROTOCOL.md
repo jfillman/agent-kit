@@ -1,15 +1,15 @@
-# Strip Board protocol, v4
+# Strip Board protocol, v5
 
 How one or more AI sessions and the person they work for (the owner) share one page: what waits on the owner, what is
 being worked on, and what happened. Most of the rules are about cost. Reading a board is where a careless session
 spends its tokens: one full listing of a busy board (195 strips) came to about 87,000 tokens, more than half of it
 strips already closed, while one event is about 25 tokens and one strip about 450. Hence:
 
-- No session lists `strips`. It reads `meta/index` (one short line per open strip), then the one strip it will act on.
+- No session lists `strips`. It reads `meta/open` (one short entry per open strip), then the one strip it will act on.
 - New things are found in the `events` feed, by a query from the last time seen.
 - Strips are short. Long detail goes in `log`, and closed strips move to `archive`.
-- Strips close when handled. A session that finds the index over 40 open entries cleans it first.
-- A write meant for another session goes with an `events` document and a `meta/index` entry on the board that session
+- Strips close when handled. A session that finds more than 40 open entries cleans up first.
+- A write meant for another session goes with an `events` document and a `meta/open` entry on the board that session
   reads; otherwise the reader does not see it.
 - Chat has a hard budget (see "Chat" below).
 
@@ -19,10 +19,17 @@ The board is an Artifact page (assets/strip-board.html) published with `capabili
 
 Collections:
 - `strips`: one document per strip; the doc id is the strip id. It holds open and recently closed strips only.
-- `meta/index`: `{open:[{id, kind, state, p, title, needs?:true}], updated}`. `open` has one entry per strip that is not closed, about 20 tokens each. Update it in the same batch as any write that opens or closes a strip, or changes its state, priority, title or whether it needs the owner. The page does not read it; it exists so that a session does not have to list `strips`.
+- `meta/open`: `{strips: {"<id>": {kind, state, p, title, needs?: true}}, updated}`, one entry per strip that is not
+  closed, about 30 tokens each. It exists so that a session does not have to list `strips`; the page does not read it.
+  - Change one entry without resending the others: `merge` with `{strips: {"Y-12": {...}}}` to add or change it, and
+    `{strips: {"Y-12": {"__delete__": true}}}` to remove it.
+  - Write it in the same `db_write` as any write that opens or closes a strip, or changes its state, priority, title or
+    whether it needs the owner.
+  - It replaces `meta/index` of v4, a list that had to be sent whole (about 1,300 tokens) for every change. See "Moving
+    a board to v5".
 - `archive`: closed strips a week after their last change. The page moves them, up to 25 each time the owner opens it, so
   it costs a session nothing. The Archive tab shows them.
-- `meta/board`: `{program, focus (one sentence), updated, session, session_started, session_ends, protocol: 4}`. `session` is set to "none (unwatched)" when no session owns the board. A session that stops writes a handoff file first and names its path in `session`.
+- `meta/board`: `{program, focus (one sentence), updated, session, session_started, session_ends, protocol: 5}`. `session` is set to "none (unwatched)" when no session owns the board. A session that stops writes a handoff file first and names its path in `session`.
 - `events`: the wake feed. The page writes one document per owner write (answer, done, note, needs-done, needs-note or
   new-strip) as `{at, strip, what, by:"owner"}`. An agent writes one whenever it writes something on this board that the
   board's own session must act on: `{at, strip, what:"message"|"reply", by:"<who>", note}`.
@@ -39,7 +46,12 @@ Collections:
 
   The page shows "Running: n agents". It shows a red "Stalled?" banner when nothing is running, W strips are queued, and the heartbeat is more than 1h old.
 - `plan`: one document per spec series, `{id, title, order, spec_url, packages:[{id, title, state, wave?, pr?, strip?, note?}]}`.
-  - Package state is one of live, merged, running, review, blocked, queued, later or dropped.
+  - A package's `state` is the status word on its card in the spec, unchanged (`proposal`, `not-started`, `in-progress`,
+    `review`, `built`, `live`, `verified`, `done`, `blocked`, `owner`, `later`, `unverified`, `dropped`, `superseded`).
+    Older boards also hold `merged`, `running` and `queued`; the page still draws them.
+  - `check_spec.py --plan <spec.md>` prints these documents. When the board has `pr` or `note` on a package, keep them.
+  - `check_spec.py --against <plan output> <spec.md>` lists where the board and the spec disagree. Run it when a package
+    changes state and before a handoff.
   - The page draws a segmented progress bar per series. Tap a series for its packages.
   - Update a package's entry whenever its state changes.
 - `meta/waves`: `{waves:[{id, title, gate, packages:[ids], state}]}`, copied from the spec's waves table. The page draws one lane per wave, with its bar, its package chips and the gate.
@@ -109,14 +121,14 @@ The page shows a four-line top (now / needs / next) and folds the body and repli
 
 ## Agent loop (cost rules)
 
-1. **Session start.** `get` `meta/board` and `meta/index`, and query `events` since the last one you saw (keep its `at` in memory or a scratchpad file). Do NOT list `strips`. Say in one line how many items need the owner (the index entries with `needs`). Set `meta/board.session`, `meta/board.protocol`, `session_started` and `session_ends`, and create the wrap-up cron (see "Session lifetime: 24 hours").
+1. **Session start.** `get` `meta/board` and `meta/open`, and query `events` since the last one you saw (keep its `at` in memory or a scratchpad file). Do NOT list `strips`. Say in one line how many items need the owner (the entries with `needs`). Set `meta/board.session`, `meta/board.protocol`, `session_started` and `session_ends`, and create the wrap-up cron (see "Session lifetime: 24 hours").
    - `get` a strip only when you are about to act on it.
-   - **Clean the index first** if `open` has more than about 40 entries, or holds strips that are plainly finished. Close finished strips: work merged and recorded in `plan`, messages handled, issues fixed. Each strip costs one `get` and one write, which is paid once. An index that stays dirty is paid for on every read.
-   - If `meta/index` is missing, or an id in it does not resolve, rebuild it once: `db_query` `strips` `where state not-in [done, closed, withdrawn, verified, fixed, accepted]`, then write `open` from the results.
+   - **Clean `meta/open` first** if it has more than about 40 entries, or holds strips that are plainly finished. Close finished strips: work merged and recorded in `plan`, messages handled, issues fixed. Each strip costs one `get` and one write, which is paid once. An index that stays dirty is paid for on every read.
+   - If `meta/open` is missing, or an id in it does not resolve, rebuild it once: `db_query` `strips` `where state not-in [done, closed, withdrawn, verified, fixed, accepted]`, then write it from the results.
 2. **Recurring check.** A session-only cron runs every 30 minutes, at an off-minute. It runs the `events` query (with the overlap above) and saves the newest `at` and the ids handled to a scratchpad file named `events-seen.txt`.
    - For each new event: `get` that one strip and act on it.
    - With no new events, it does nothing and writes nothing to chat.
-   - The check NEVER lists `strips` in full. Nothing does, except the one-off index rebuild in step 1.
+   - The check NEVER lists `strips` in full. Nothing does, except the one-off rebuild in step 1.
    - Drop to every 10 minutes only while the owner is actively answering.
 3. **Before acting on a strip an ask gates,** `get` that strip.
 4. **Never ask only in chat.** Create an `A` strip, or set `needs` on the strip that is blocked. Owner-only steps get `needs` with the exact `cmd`.
@@ -127,10 +139,10 @@ The page shows a four-line top (now / needs / next) and folds the body and repli
    - Never in chat: diffs, PR or issue bodies, CI check lists, command output, test output, subagent hand-backs, strip or index contents, review findings, long plans. Each of these goes to `log` (with `detail`) or onto its strip, and chat names where.
    - Run a command whose output may be long through a subagent or into a file, and read back only the lines you need.
 6. **Subagents** end with the hand-back template below. The managing agent copies it into `log` (`detail`) and does not paste it into chat.
-7. **Closing a strip** takes it out of `meta/index.open` in the same write. The page archives it a week later. `meta/index.closed` is no longer used: empty it.
+7. **Closing a strip** takes it out of `meta/open` in the same write. The page archives it a week later.
 8. **If the owner answers in chat** ("A-7: b"), copy the answer onto the strip verbatim.
 9. **Keep strips short.** `now`, `needs.action` and `next` are one line each. Detail over about 600 characters goes in `log`, with a one-line pointer on the strip. A strip is re-read every time it is acted on, so its length is paid for repeatedly.
-10. **Messages between sessions.** To ask or tell another session (an architect, a build manager), write an `M` strip on the board that session reads. In ONE `db_write` on that board, write three things: the strip (with `from`); its entry in that board's `meta/index.open`; and an `events` document `{what:"message"}`, with the id `<yyyymmddThhmmss>-<sender>-<strip>`. Pin the index with `ifVersion`. On a mismatch, re-read and retry, and never write back a stale copy. The receiver answers in `reply` on the strip and writes an `events` document `{what:"reply", strip:"<board>/M-n"}` on the sender's board. It closes the strip once nothing more is owed. Messages must not sit in `acting` for weeks.
+10. **Messages between sessions.** To ask or tell another session (an architect, a build manager), write an `M` strip on the board that session reads. In ONE `db_write` on that board, write three things: the strip (with `from`); its entry in that board's `meta/open`; and an `events` document `{what:"message"}`, with the id `<yyyymmddThhmmss>-<sender>-<strip>`. Pin `meta/open` with `ifVersion`. On a mismatch, re-read and retry, and never write back a stale copy. The receiver answers in `reply` on the strip and writes an `events` document `{what:"reply", strip:"<board>/M-n"}` on the sender's board. It closes the strip once nothing more is owed. Messages must not sit in `acting` for weeks.
 
 ## Subagent hand-back template (at most 20 lines)
 
@@ -160,7 +172,7 @@ It applies to every session that works a board, architects and build managers al
   one-shot session-only cron at start + 22 h whose prompt is "wrap up this session". In a session without cron,
   compare the time with `session_ends` at the start of every turn.
 - **Wrapping up** (by start + 24 h at the latest): finish or park the work in hand; write nothing new that the session
-  cannot see through; bring strips, `meta/index` and `meta/board` up to date; write the handoff file (where it stopped,
+  cannot see through; bring strips, `meta/open` and `meta/board` up to date; write the handoff file (where it stopped,
   what is owed, in order, and the facts the next session should not re-derive) and name its path in
   `meta/board.session`; commit memory where the session is allowed to; delete its own crons; tell the owner in at most
   six lines what was done, what waits on them and what the next session picks up first.
@@ -169,6 +181,13 @@ It applies to every session that works a board, architects and build managers al
   would lose, and the new end time (at most 24 h more per ask). With no answer, the session wraps up on time. A yes is
   recorded on the strip, `session_ends` is moved, and the wrap-up cron is replaced with one at the new
   `session_ends` minus 2 h.
+
+## Moving a board to v5
+
+`meta/board.protocol` says which version a board uses. The session that owns the board moves it, at its next start: write
+`meta/open` from the open entries of `meta/index`, delete `meta/index`, republish the board's page, and set `protocol` to
+5, all but the page in one `db_write`. A session that writes on another session's board reads `protocol` first: on a
+board that still says 4, add the message to `meta/index.open` (send the whole list) as before.
 
 ## Who works a board
 

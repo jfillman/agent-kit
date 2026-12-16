@@ -134,5 +134,23 @@ class CommonRules(unittest.TestCase):
         self.assertEqual(cs._strips(text)[0]["id"], "Y-57")
 
 
+
+class LogEntries(unittest.TestCase):
+    ENTRY = {"at": "2026-12-12T21:00:00Z", "strip": "W-1", "kind": "shipped", "by": "manager", "text": "Widgets 1.2 is released."}
+
+    def test_a_good_entry_passes(self):
+        self.assertTrue(cs.is_log(self.ENTRY))
+        self.assertEqual(cs.log_problems(self.ENTRY, NOW), [])
+
+    def test_a_strip_is_not_a_log_entry(self):
+        self.assertFalse(cs.is_log(merge_strip()))
+
+    def test_what_the_page_would_not_show(self):
+        for change, want in [({"text": ""}, "needs text"), ({"lines": ["a"]}, "does not show lines"), ({"kind": "handback"}, "kind is one of"),
+                             ({"text": "x" * 400}, "400 characters"), ({"at": "2026-12-12T21:00:00"}, "ISO time"), ({"by": None}, "by is missing")]:
+            found = cs.log_problems(dict(self.ENTRY, **change), NOW)
+            self.assertTrue(any(want in p for p in found), (change, found))
+
+
 if __name__ == "__main__":
     unittest.main()

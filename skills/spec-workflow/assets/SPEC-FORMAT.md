@@ -49,10 +49,11 @@ A `###` that does not start with a package id is a plain sub-heading.
    Once a spec is published, pin every section so links never change.
 3. **Work packages** are `### ID · Title` where the id looks like `R-1`, `A-9`, `G-ARGO-10`, `INF-2`. The package's
    link is its id in lower case (`#c-7`). Ids never change and are never reused.
-4. **The package line** right under the heading is optional: `<!-- pkg status=… wave=… strip=… depends=… -->`.
+4. **The package line** right under the heading is optional: `<!-- pkg status=… wave=… strip=… depends=… pr=… -->`.
    - `status`: `done`, `live`, `built`, `verified`, `in-progress`, `review`, `draft`, `proposal`, `not-started`,
      `later`, `unverified`, `blocked`, `owner`, `dropped`, `superseded`.
    - `wave`: the delivery wave (`W3`). `strip`: the Strip Board strip that tracks it. `depends`: ids, comma separated.
+     `pr`: the full URL of the pull request that built it; the page links to it.
 5. **Package body**: the fields above, in that order. A package that is not started may have only Repos, Depends on,
    Build and Done when. The builder accepts any Markdown here, so specs with other fields still build.
 6. **Status lives in the package line**, not in prose, so the table and the filters stay true. The Strip Board holds
@@ -62,5 +63,6 @@ A `###` that does not start with a package id is a plain sub-heading.
 ## Files
 
 - `build_spec.py`: the generator (needs `markdown-it-py`).
+- `check_spec.py`: checks ids, statuses, fields, dependencies and waves; run it before the generator.
 - `spec-template.html`: the page (light and dark).
 - `specs/<name>/spec.md`: one folder per spec; `spec.html` is built, never edited by hand.

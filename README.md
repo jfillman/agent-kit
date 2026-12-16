@@ -36,7 +36,8 @@ prompt you start each session with.
 | `skills/spec-sheet/SKILL.md` | The spec format, and how to read and change a spec cheaply |
 | `skills/spec-workflow/SKILL.md` | How a session runs a board and publishes a spec |
 | `skills/spec-workflow/assets/STRIP-BOARD-PROTOCOL.md` | The board protocol |
-| `skills/spec-workflow/assets/check_strips.py` | Checks a strip before it is written |
+| `skills/spec-workflow/assets/check_strips.py` | Checks a strip or a log entry before it is written |
+| `skills/spec-workflow/assets/check_spec.py` | Checks a spec, prints the board's plan from it, and lists where the two differ |
 | `skills/spec-workflow/assets/strip-board.html` | The page of a build manager's board |
 | `skills/spec-workflow/assets/architect-board.html` | The page of an architect's board, across several specs |
 | `skills/spec-workflow/assets/SPEC-FORMAT.md`, `build_spec.py`, `spec-template.html` | What the page builder reads, the builder and its page |
@@ -46,7 +47,7 @@ prompt you start each session with.
 Open a pull request. After the merge, run `git pull --ff-only` in the checkout the links point to. Sessions already
 running keep the text they read at their start, and a published board page changes only when it is published again.
 
-    cd skills/spec-workflow/assets && python3 test_check_strips.py
+    cd skills/spec-workflow/assets && python3 test_check_strips.py && python3 test_check_spec.py
     python3 test_kit.py        # from the top folder; needs node and markdown-it-py
 
 For the maintainers: a change to the protocol affects both architects, so the one who did not write it reviews it. The `hangar` repository publishes a copy of `STRIP-BOARD-PROTOCOL.md`, `SPEC-FORMAT.md`,

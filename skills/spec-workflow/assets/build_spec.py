@@ -72,7 +72,7 @@ def parse(text):
             sub = {"title": title, "lines": [], "pkg": None}
             if m:
                 pid = m.group(1)
-                sub["pkg"] = {"id": pid, "name": re.sub(r"^\S+\s*(?:·|:|—|-)\s*", "", title, count=1), "status": "", "wave": "", "strip": "", "depends": ""}
+                sub["pkg"] = {"id": pid, "name": re.sub(r"^\S+\s*(?:·|:|—|-)\s*", "", title, count=1), "status": "", "wave": "", "strip": "", "depends": "", "pr": ""}
                 sub["id"] = slugify(pid, used)
             else:
                 sub["id"] = slugify(plain, used)
@@ -128,6 +128,9 @@ def build(src, template):
                 if p["wave"]: metas.append(f'<span class="tagm">wave {html.escape(p["wave"])}</span>')
                 if p["strip"]: metas.append(f'<span class="tagm">board {html.escape(p["strip"])}</span>')
                 if p["depends"]: metas.append(f'<span class="tagm">needs {html.escape(p["depends"].replace(",", ", "))}</span>')
+                if re.match(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$", p["pr"]):
+                    repo, num = p["pr"].split("/")[4], p["pr"].rsplit("/", 1)[1]
+                    content += f'<p><a href="{html.escape(p["pr"])}" target="_blank" rel="noopener">{html.escape(repo)}#{num}</a></p>'
                 body.append(
                     f'<details class="pkg" id="{sub["id"]}" data-status="{html.escape(p["status"])}" data-text="{html.escape((p["id"] + " " + p["name"]).lower())}">'
                     f'<summary><span class="pid">{html.escape(p["id"])}</span><span class="pname">{inline(p["name"])}</span>'

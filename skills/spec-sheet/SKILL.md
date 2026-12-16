@@ -100,6 +100,7 @@ The sequencing section says why the order is what it is, then gives:
 
 ## After writing or changing a spec
 
-1. Build the page: `python3 ~/.claude/skills/spec-workflow/assets/build_spec.py specs/<name>/spec.md <out.html>`, and publish it to the spec's existing link.
-2. Update the board that tracks it: one `plan` document per series with its packages and their states, and `meta/waves` from the waves table. Change only the entries that changed.
-3. Tell the owner in a few lines what changed and what needs them, by id. Do not paste the spec into chat.
+1. Check it: `python3 ~/.claude/skills/spec-workflow/assets/check_spec.py specs/<name>/spec.md`. Fix every error. A warning is a question: answer it or fix it.
+2. Build the page: `python3 ~/.claude/skills/spec-workflow/assets/build_spec.py specs/<name>/spec.md <out.html>`, and publish it to the spec's existing link.
+3. Update the board that tracks it: one `plan` document per series with its packages, each with the spec's own status word, and `meta/waves` from the waves table. Change only the entries that changed. `check_spec.py --plan` prints the documents and `--against` lists what differs.
+4. Tell the owner in a few lines what changed and what needs them, by id. Do not paste the spec into chat.
