@@ -851,8 +851,10 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     return state.db.doc("events/"+id).set(doc).then(function(){ return true; }, function(){ unsent(unsent().concat([{id:id,doc:doc}])); return false; });
   }
   function resendEvents(){
-    var list=unsent(); if(!state.db||!list.length) return; unsent([]);
-    list.reduce(function(p,x){ return p.then(function(){ x.doc.at=new Date().toISOString(); return state.db.doc("events/"+x.id).set(x.doc).catch(function(){ unsent(unsent().concat([x])); }); }); }, Promise.resolve());
+    var list=unsent(); if(!state.db||!list.length) return;
+    list.reduce(function(p,x){ return p.then(function(){ x.doc.at=new Date().toISOString();
+      // Off the list only once it is saved: a tab closed halfway sends it again next time, under the same id.
+      return state.db.doc("events/"+x.id).set(x.doc).then(function(){ unsent(unsent().filter(function(y){ return y.id!==x.id; })); }, function(){}); }); }, Promise.resolve());
   }
 
   // Closed strips leave for the archive a week after their last change. The page does it, so it costs a session nothing.

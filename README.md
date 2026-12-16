@@ -50,8 +50,7 @@ running keep the text they read at their start, and a published board page chang
     cd skills/spec-workflow/assets && python3 test_check_strips.py && python3 test_check_spec.py
     python3 test_kit.py        # from the top folder; needs node and markdown-it-py
 
-For the maintainers: a change to the protocol affects both architects, so the one who did not write it reviews it. The `hangar` repository publishes a copy of `STRIP-BOARD-PROTOCOL.md`, `SPEC-FORMAT.md`,
-`build_spec.py` and `spec-template.html`. Tell its architect when one of them changes.
+For the maintainers: a change to the protocol affects both architects, so the one who did not write it reviews it.
 
 ## Support
 
