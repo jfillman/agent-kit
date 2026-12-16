@@ -19,10 +19,20 @@ The board is an Artifact page (assets/strip-board.html) published with `capabili
 
 Collections:
 - `strips`: one document per strip; the doc id is the strip id. It holds open and recently closed strips only.
-- `meta/index`: `{open:[{id, kind, state, p, title, needs?:true}], closed:[{id, at}], updated}`. `open` has one entry per strip that is not closed, about 20 tokens each. `closed` lists strips that have closed but are not yet archived, with the time they closed. Update it in the same batch as any write that opens or closes a strip, or changes its state, priority, title or whether it needs the owner. The page does not read it; it exists so that a session does not have to list `strips`.
-- `archive`: closed strips older than about 7 days. Move them with a batch that sets the strip in `archive` and deletes it from `strips`, adding `archived: <iso>`. The page lazy-loads them in its Archive tab.
+- `meta/index`: `{open:[{id, kind, state, p, title, needs?:true}], updated}`. `open` has one entry per strip that is not closed, about 20 tokens each. Update it in the same batch as any write that opens or closes a strip, or changes its state, priority, title or whether it needs the owner. The page does not read it; it exists so that a session does not have to list `strips`.
+- `archive`: closed strips a week after their last change. The page moves them, up to 25 each time the owner opens it, so
+  it costs a session nothing. The Archive tab shows them.
 - `meta/board`: `{program, focus (one sentence), updated, session, session_started, session_ends, protocol: 4}`. `session` is set to "none (unwatched)" when no session owns the board. A session that stops writes a handoff file first and names its path in `session`.
-- `events`: the wake feed. The page writes one document per owner write (answer, done, note, needs-done, needs-note or new-strip) as `{at, strip, what, by:"owner"}`. An agent writes one too whenever it writes something on this board that the board's own session must act on: `{at, strip, what:"message"|"reply", by:"<who>"}`. Read it with `db_query` `where at > <last seen>`, `orderBy at`. Never list it: it only grows.
+- `events`: the wake feed. The page writes one document per owner write (answer, done, note, needs-done, needs-note or
+  new-strip) as `{at, strip, what, by:"owner"}`. An agent writes one whenever it writes something on this board that the
+  board's own session must act on: `{at, strip, what:"message"|"reply", by:"<who>", note}`.
+  - **Read it with an overlap.** `db_query` `where at > <last seen minus 10 minutes>`, `orderBy at`, and skip the ids
+    already handled. A document can arrive after a newer one was read, because `at` is the writer's clock, so a query
+    from exactly the last time seen can miss it for good.
+  - **Owner writes have a second way in.** The page also stamps the strip itself with `owner_at`, in the same write as
+    the answer. At session start, and once an hour, also query `strips` `where owner_at > <last seen minus 10 minutes>`:
+    it returns only strips the owner changed, even when the event was lost.
+  - Never list it: it only grows.
 - `meta/board` also carries the status line:
   - `heartbeat`: real UTC, written on every check.
   - `running`: `[{what, strip, model, pr?, started}]`, one entry per subagent actually running.
@@ -33,7 +43,15 @@ Collections:
   - The page draws a segmented progress bar per series. Tap a series for its packages.
   - Update a package's entry whenever its state changes.
 - `meta/waves`: `{waves:[{id, title, gate, packages:[ids], state}]}`, copied from the spec's waves table. The page draws one lane per wave, with its bar, its package chips and the gate.
-- `log`: the running log, written by the agent and its subagents. The fields are `{at, strip, kind, text, detail?}`, and the doc id is `<yyyymmddThhmm>-<slug>`. Progress, findings and hand-back summaries go here, not into chat.
+- `log`: the running log, written by the agent and its subagents: `{at, strip, kind, text, by, detail?, links?}`, with
+  the doc id `<yyyymmddThhmm>-<slug>`. The owner follows the work here, not in chat: the page shows it as Latest, beside
+  the strips, together with the owner's own steps and the messages between sessions.
+  - `text` is one or two sentences that make sense on their own: what happened and what it means. Everything else goes in
+    `detail`. Write pull requests as full URLs, in `text`, `detail` or `links` (`[{label, url}]`); the page makes them links.
+  - `kind` sets the colour: `shipped` (merged, released or live), `result` (something finished, checked or measured),
+    `finding` (something learned, or decided), `problem` (broken, failed or blocked), `progress` (anything else).
+  - **Write an entry when it happens**, one per thing that shipped, finished, was found or broke. A turn that did any of
+    these and logged nothing is not finished. A check that found nothing new is not an entry.
 
 ## Strip kinds
 
@@ -64,7 +82,7 @@ Common fields:
 - title, body, `p` (1, 2 or 3), spec, links and updated.
 - `now`: one line on what is happening.
 - `next`: one line on what happens next.
-- `needs`: `{action, cmd?, why, default?, since}`. Set it on ANY strip that is waiting on the owner, whatever its kind. `needs` means the OWNER must act, and nothing else: never put it on a message to another agent (say what you need from the agent in `next`). When a strip with `needs` closes, or the owner's part is done, delete `needs` or set `needs.done_at` in the same write. On some pages "Needs you" does not check whether a strip is closed, so a stale `needs` stays in front of the owner. The page lists every strip with an open `needs` under Needs you, oldest first. The owner closes it with Done or Note, which writes `needs.done_at` or `owner_note`.
+- `needs`: `{action, cmd?, why, default?, since}`. Set it on ANY strip that is waiting on the owner, whatever its kind. `needs` means the OWNER must act, and nothing else: never put it on a message to another agent (say what you need from the agent in `next`). When a strip with `needs` closes, or the owner's part is done, delete `needs` or set `needs.done_at` in the same write. On some pages "Needs you" does not check whether a strip is closed, so a stale `needs` stays in front of the owner. The page lists every strip with an open `needs` under Needs you, oldest first. The owner presses Done or Note, which writes `needs.done_at` or `needs.owner_note`; on a `yours` strip Done also closes the strip.
 - **Merge strips.** When the owner must merge a pull request, that PR gets its own `yours` strip. Never bundle
   several PRs in one strip: the owner merges and closes them one at a time. The fields, in this form:
   - `title`: `Merge <repo>#<n>: <what it does>`.
@@ -93,9 +111,9 @@ The page shows a four-line top (now / needs / next) and folds the body and repli
 
 1. **Session start.** `get` `meta/board` and `meta/index`, and query `events` since the last one you saw (keep its `at` in memory or a scratchpad file). Do NOT list `strips`. Say in one line how many items need the owner (the index entries with `needs`). Set `meta/board.session`, `meta/board.protocol`, `session_started` and `session_ends`, and create the wrap-up cron (see "Session lifetime: 24 hours").
    - `get` a strip only when you are about to act on it.
-   - **Clean the index first** if `open` has more than about 40 entries, or holds strips that are plainly finished. Close finished strips: work merged and recorded in `plan`, messages handled, issues fixed. Move closed strips older than 7 days to `archive`. Each strip costs one `get` and one write, which is paid once. An index that stays dirty is paid for on every read.
+   - **Clean the index first** if `open` has more than about 40 entries, or holds strips that are plainly finished. Close finished strips: work merged and recorded in `plan`, messages handled, issues fixed. Each strip costs one `get` and one write, which is paid once. An index that stays dirty is paid for on every read.
    - If `meta/index` is missing, or an id in it does not resolve, rebuild it once: `db_query` `strips` `where state not-in [done, closed, withdrawn, verified, fixed, accepted]`, then write `open` from the results.
-2. **Recurring check.** A session-only cron runs every 30 minutes, at an off-minute. It runs the `events` query from the last `at` seen and saves the newest `at` to a scratchpad file named `events-seen.txt`.
+2. **Recurring check.** A session-only cron runs every 30 minutes, at an off-minute. It runs the `events` query (with the overlap above) and saves the newest `at` and the ids handled to a scratchpad file named `events-seen.txt`.
    - For each new event: `get` that one strip and act on it.
    - With no new events, it does nothing and writes nothing to chat.
    - The check NEVER lists `strips` in full. Nothing does, except the one-off index rebuild in step 1.
@@ -105,10 +123,11 @@ The page shows a four-line top (now / needs / next) and folds the body and repli
 5. **Chat.** The owner reads chat, and every line of it costs tokens twice: once when you write it, and again on every later turn that carries it.
    - At the end of a turn: at most six lines, covering what needs the owner, what broke and what went live, by strip id, with full links.
    - Between tool calls: nothing, or a few words saying what you are about to do.
+   - The log is where the detail goes, and it is written first: chat then says in one line what the owner will find there.
    - Never in chat: diffs, PR or issue bodies, CI check lists, command output, test output, subagent hand-backs, strip or index contents, review findings, long plans. Each of these goes to `log` (with `detail`) or onto its strip, and chat names where.
    - Run a command whose output may be long through a subagent or into a file, and read back only the lines you need.
 6. **Subagents** end with the hand-back template below. The managing agent copies it into `log` (`detail`) and does not paste it into chat.
-7. **Archive weekly:** move closed strips whose `updated` is more than 7 days old. Take their ids from `meta/index.closed`, not from a listing, and remove each entry as its strip is archived. A closed strip leaves `meta/index.open` when it closes, so the week it stays on the page costs a session nothing.
+7. **Closing a strip** takes it out of `meta/index.open` in the same write. The page archives it a week later. `meta/index.closed` is no longer used: empty it.
 8. **If the owner answers in chat** ("A-7: b"), copy the answer onto the strip verbatim.
 9. **Keep strips short.** `now`, `needs.action` and `next` are one line each. Detail over about 600 characters goes in `log`, with a one-line pointer on the strip. A strip is re-read every time it is acted on, so its length is paid for repeatedly.
 10. **Messages between sessions.** To ask or tell another session (an architect, a build manager), write an `M` strip on the board that session reads. In ONE `db_write` on that board, write three things: the strip (with `from`); its entry in that board's `meta/index.open`; and an `events` document `{what:"message"}`, with the id `<yyyymmddThhmmss>-<sender>-<strip>`. Pin the index with `ifVersion`. On a mismatch, re-read and retry, and never write back a stale copy. The receiver answers in `reply` on the strip and writes an `events` document `{what:"reply", strip:"<board>/M-n"}` on the sender's board. It closes the strip once nothing more is owed. Messages must not sit in `acting` for weeks.
