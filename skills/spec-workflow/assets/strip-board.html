@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
 /* Layout: one working column (max 62rem). "Needs you" is always first; everything else is a rack of strips below it.
-   A strip is three compartments like a flight progress strip: callsign (id) | what | state. Hangar palette:
+   A strip is three compartments like a flight progress strip: callsign (id) | what | state. Palette:
    amber = needs the owner, sky = information and links. */
 :root{
   --bg:#f2efe9; --panel:#faf8f4; --bg2:#e8e3da; --ink:#1b1f24; --muted:#5b6570; --faint:#838b93;
@@ -714,7 +714,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     if(!db){ state.loaded=true; clearTimeout(slow); var bn=$("banner"); bn.hidden=false; bn.textContent="This view cannot reach the board's store (signed out, or opened outside Claude). Ask Claude for the current state in chat."; render(); return; }
     state.db=db;
     // The strips listener can go quiet in a tab left open for hours without calling its error handler, so a strip
-    // written meanwhile never shows (Y-36, 2026-12-11). Re-subscribe when the tab comes back after a minute or more
+    // written meanwhile never shows. Re-subscribe when the tab comes back after a minute or more
     // hidden, and every 15 minutes while it is visible; the stamp shows when the server last confirmed the strips.
     var unsubStrips=null;
     function subscribeStrips(){

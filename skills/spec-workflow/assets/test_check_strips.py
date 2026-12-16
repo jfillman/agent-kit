@@ -15,11 +15,11 @@ def merge_strip(**over):
     s = {
         "id": "Y-57", "kind": "yours", "state": "open", "p": 1,
         "created": "2026-12-12T21:22:32Z", "updated": "2026-12-12T21:22:32Z",
-        "title": "Merge glidepath#400: gate reads the release record",
-        "links": [{"label": "glidepath#400", "url": "https://github.com/example-org/glidepath/pull/400"}],
-        "needs": {"action": "Approve and merge glidepath#400.", "why": "Merging to main is yours.",
+        "title": "Merge widgets#400: gate reads the release record",
+        "links": [{"label": "widgets#400", "url": "https://github.com/example-org/widgets/pull/400"}],
+        "needs": {"action": "Approve and merge widgets#400.", "why": "Merging to main is yours.",
                   "since": "2026-12-12T20:53:00Z",
-                  "cmd": f"gh pr merge 400 --repo example-org/glidepath --merge --match-head-commit {SHA}"},
+                  "cmd": f"gh pr merge 400 --repo example-org/widgets --merge --match-head-commit {SHA}"},
     }
     s.update(over)
     return s
@@ -31,9 +31,9 @@ class MergeStrips(unittest.TestCase):
 
     def test_the_y55_mistake_is_caught(self):
         # 2026-12-12: three PRs in one strip, no cmd, PR URLs only in the action text, state "waiting".
-        s = merge_strip(title="Merge glidepath#381, #393 (OpenShift docs) and #400 (CF-30): approved, CI green",
+        s = merge_strip(title="Merge widgets#381, #393 (OpenShift docs) and #400 (CF-30): approved, CI green",
                         state="waiting", links=None,
-                        needs={"action": "Merge https://github.com/example-org/glidepath/pull/381 and ...",
+                        needs={"action": "Merge https://github.com/example-org/widgets/pull/381 and ...",
                                "why": "the release needs them.", "since": "2026-12-12T20:53:00Z"})
         found = " | ".join(cs.problems(s, NOW))
         self.assertIn("'open' or 'done'", found)
@@ -41,47 +41,47 @@ class MergeStrips(unittest.TestCase):
 
     def test_squash_is_caught(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd=f"gh pr merge 400 --repo example-org/glidepath --squash --match-head-commit {SHA}"))
+                                   cmd=f"gh pr merge 400 --repo example-org/widgets --squash --match-head-commit {SHA}"))
         self.assertTrue(any("'--squash'" in p for p in cs.problems(s, NOW)))
 
     def test_admin_override_is_caught(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd=f"gh pr merge 400 --repo example-org/glidepath --merge --admin --match-head-commit {SHA}"))
+                                   cmd=f"gh pr merge 400 --repo example-org/widgets --merge --admin --match-head-commit {SHA}"))
         self.assertTrue(any("'--admin'" in p for p in cs.problems(s, NOW)))
 
     def test_short_flag_and_delete_branch_pass(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd=f"gh pr merge 400 -R example-org/glidepath --merge --delete-branch --match-head-commit {SHA}"))
+                                   cmd=f"gh pr merge 400 -R example-org/widgets --merge --delete-branch --match-head-commit {SHA}"))
         self.assertEqual(cs.problems(s, NOW), [])
 
     def test_missing_sha_pin_is_caught(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd="gh pr merge 400 --repo example-org/glidepath --merge --delete-branch"))
+                                   cmd="gh pr merge 400 --repo example-org/widgets --merge --delete-branch"))
         self.assertTrue(any("must pin --match-head-commit" in p for p in cs.problems(s, NOW)))
 
     def test_owner_is_not_hardcoded(self):
-        s = merge_strip(links=[{"label": "glidepath#400", "url": "https://github.com/another-owner/glidepath/pull/400"}],
+        s = merge_strip(links=[{"label": "widgets#400", "url": "https://github.com/another-owner/widgets/pull/400"}],
                         needs=dict(merge_strip()["needs"],
-                                   cmd=f"gh pr merge 400 --repo another-owner/glidepath --merge --match-head-commit {SHA}"))
+                                   cmd=f"gh pr merge 400 --repo another-owner/widgets --merge --match-head-commit {SHA}"))
         self.assertEqual(cs.problems(s, NOW), [])
 
     def test_cmd_owner_must_match_link_owner(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd=f"gh pr merge 400 --repo another-owner/glidepath --merge --match-head-commit {SHA}"))
-        self.assertTrue(any("but the link is example-org/glidepath" in p for p in cs.problems(s, NOW)))
+                                   cmd=f"gh pr merge 400 --repo another-owner/widgets --merge --match-head-commit {SHA}"))
+        self.assertTrue(any("but the link is example-org/widgets" in p for p in cs.problems(s, NOW)))
 
     def test_short_sha_is_caught(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd="gh pr merge 400 --repo example-org/glidepath --merge --match-head-commit 0f3a74a"))
+                                   cmd="gh pr merge 400 --repo example-org/widgets --merge --match-head-commit 0f3a74a"))
         self.assertTrue(any("must pin --match-head-commit" in p for p in cs.problems(s, NOW)))
 
     def test_cmd_for_another_pr_is_caught(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
-                                   cmd=f"gh pr merge 399 --repo example-org/glidepath --merge --match-head-commit {SHA}"))
-        self.assertTrue(any("but the strip is glidepath#400" in p for p in cs.problems(s, NOW)))
+                                   cmd=f"gh pr merge 399 --repo example-org/widgets --merge --match-head-commit {SHA}"))
+        self.assertTrue(any("but the strip is widgets#400" in p for p in cs.problems(s, NOW)))
 
     def test_string_links_are_caught(self):
-        s = merge_strip(links=["https://github.com/example-org/glidepath/pull/400"])
+        s = merge_strip(links=["https://github.com/example-org/widgets/pull/400"])
         self.assertTrue(any("{label, url}" in p for p in cs.problems(s, NOW)))
 
     def test_two_links_are_caught(self):
@@ -89,7 +89,7 @@ class MergeStrips(unittest.TestCase):
         self.assertTrue(any("exactly one link" in p for p in cs.problems(s, NOW)))
 
     def test_done_merge_strip_needs_no_cmd(self):
-        s = merge_strip(state="done", needs={"action": "Approve and merge glidepath#400.", "done_at": "2026-12-12T21:24:32Z"})
+        s = merge_strip(state="done", needs={"action": "Approve and merge widgets#400.", "done_at": "2026-12-12T21:24:32Z"})
         self.assertEqual(cs.problems(s, NOW), [])
 
 

@@ -2,10 +2,12 @@
 import pathlib
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 
-ASSETS = pathlib.Path(__file__).resolve().parent / "skills" / "spec-workflow" / "assets"
+SKILLS = pathlib.Path(__file__).resolve().parent / "skills"
+ASSETS = SKILLS / "spec-workflow" / "assets"
 PAGES = ["strip-board.html", "architect-board.html"]
 RULES = re.compile(r"  // Protocol check \(STRIP-BOARD-PROTOCOL\.md\).*?\n  function warnable\(s\)\{[^\n]*\n", re.S)
 SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)
@@ -27,6 +29,25 @@ class Kit(unittest.TestCase):
                 f.write_text(js)
                 r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{p}: {r.stderr}")
+
+    def test_the_example_spec_builds(self):
+        example = re.search(r"```markdown\n(.*?)\n```", (ASSETS / "SPEC-FORMAT.md").read_text(), re.S).group(1)
+        with tempfile.TemporaryDirectory() as d:
+            src, out = pathlib.Path(d) / "spec.md", pathlib.Path(d) / "spec.html"
+            src.write_text(example)
+            r = subprocess.run([sys.executable, str(ASSETS / "build_spec.py"), str(src), str(out)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            page = out.read_text()
+        self.assertIn('id="c-7"', page)
+        self.assertIn("Refund dry run", page)
+
+    def test_the_skills_name_no_project(self):
+        """The skills serve any project: what belongs to one goes in that project's own instructions."""
+        names = re.compile(r"clearance|hangar|jfillman|james", re.I)
+        found = [f"{p.relative_to(SKILLS)}:{n}: {line.strip()[:100]}"
+                 for p in sorted(SKILLS.rglob("*")) if p.suffix in {".md", ".py", ".html"}
+                 for n, line in enumerate(p.read_text().splitlines(), 1) if names.search(line)]
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

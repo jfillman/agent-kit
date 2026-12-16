@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spec Sheet: build a navigable, Hangar-styled spec page from one structured Markdown file.
+"""Spec Sheet: build a navigable spec page from one structured Markdown file.
 
     python3 build_spec.py <spec.md> <out.html>
 

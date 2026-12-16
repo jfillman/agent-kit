@@ -11,11 +11,11 @@ Publish `out.html` as an Artifact. Edit the Markdown, rebuild, publish again to 
 
 ```markdown
 ---
-title: Clearance & Autopilot Build Specification
-program: Hangar · Clearance / Autopilot
+title: Orders Build Specification
+program: Shop · Orders
 board: https://claude.ai/artifact/<strip board id>
 source: https://claude.ai/artifact/<the document this was converted from, if any>
-updated: 2026-11-16
+updated: 2026-01-31
 ---
 
 Two or three sentences: what this spec builds and for whom. This is the lead.
@@ -28,18 +28,18 @@ Plain sections hold prose, lists, tables and code.
 
 A `###` that does not start with a package id is a plain sub-heading.
 
-## Work packages: Clearance {#clearance}
+## Work packages, C-series: the order service {#work-packages-c}
 
-### C-7 · Tool rules dry run
+### C-7 · Refund dry run
 <!-- pkg status=live wave=W5 strip=C-4 depends=C-2,R-3 -->
 
-**Goal.** One sentence.
-
-**Scope.** What is in, what is out.
-
-**Done when.** The checks that prove it, as a list.
-
-**Evidence.** Links to PRs, runs, packets.
+- **Repos.** One repository, one pull request.
+- **Depends on.** C-2, R-3.
+- **Build.** What to build, for a session with no other context.
+- **Done when.** The checks that prove it, each one a reviewer can run or observe.
+- **Rollout.** Where it goes and in what order.
+- **User steps.** What only the owner can do.
+- **Evidence.** Links to pull requests and runs, added as work lands.
 ```
 
 ## Rules
@@ -53,8 +53,8 @@ A `###` that does not start with a package id is a plain sub-heading.
    - `status`: `done`, `live`, `built`, `verified`, `in-progress`, `review`, `draft`, `proposal`, `not-started`,
      `later`, `unverified`, `blocked`, `owner`, `dropped`, `superseded`.
    - `wave`: the delivery wave (`W3`). `strip`: the Strip Board strip that tracks it. `depends`: ids, comma separated.
-5. **Package body**: keep the same four parts in the same order where they apply: Goal, Scope, Done when, Evidence.
-   A package that is not started may have only Goal and Scope.
+5. **Package body**: the fields above, in that order. A package that is not started may have only Repos, Depends on,
+   Build and Done when. The builder accepts any Markdown here, so specs with other fields still build.
 6. **Status lives in the package line**, not in prose, so the table and the filters stay true. The Strip Board holds
    what is happening now; the spec holds what was agreed and whether it is done.
 7. **Public pages**: no account ids, bucket names or other real identifiers.
@@ -62,5 +62,5 @@ A `###` that does not start with a package id is a plain sub-heading.
 ## Files
 
 - `build_spec.py`: the generator (needs `markdown-it-py`).
-- `spec-template.html`: the page (Hangar tokens, light and dark).
+- `spec-template.html`: the page (light and dark).
 - `specs/<name>/spec.md`: one folder per spec; `spec.html` is built, never edited by hand.
