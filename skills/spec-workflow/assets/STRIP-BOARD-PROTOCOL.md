@@ -1,27 +1,17 @@
-# Strip Board protocol, v4 (2026-12-07)
+# Strip Board protocol, v4
 
-v4 changes from v3 come from a week of three agents (two build managers and the architect) sharing boards. What went wrong:
-- managers narrated their work in chat although v3 said not to;
-- messages written on another agent's board were not in its `meta/index` and raised no event, so the reader had to query `strips` to find them;
-- one manager's `meta/index` grew to about 100 open entries, many long finished, plus about 140 closed entries never archived, so each read cost about 10,000 tokens;
-- the protocol named tools that do not exist (`ArtifactData`, `if_version`, `out_dir`).
+How one or more AI sessions and the person they work for (the owner) share one page: what waits on the owner, what is
+being worked on, and what happened. Most of the rules are about cost. Reading a board is where a careless session
+spends its tokens: one full listing of a busy board (195 strips) came to about 87,000 tokens, more than half of it
+strips already closed, while one event is about 25 tokens and one strip about 450. Hence:
 
-In v4:
-- **Chat** has a hard budget and a list of things that never go in it (see "Chat" below).
-- **Tools** are named as they are: `db_get`, `db_query`, `db_write` (`ops`, `ifVersion`) and `db_str_replace`.
-- **Events** are read with a query from the last time seen, never listed in full.
-- **A write meant for another session** goes with an `events` document on the board that session reads, and with its `meta/index` entry.
-- **Hygiene:** strips close when handled. `built` work leaves the index for `plan`. Archiving actually happens. A session that finds the index over 40 open entries cleans it first.
-
-v3 changes from v2: a session no longer lists `strips` in full, even at its start. Measured on the program board on 2026-11-29, one full list of 195 strips came to about 87,000 tokens, 56% of it closed strips. One event is about 25 tokens and one strip about 450. In v3:
-- `meta/index` holds one short entry per open strip, and is the only whole-board view a session reads;
-- a session `get`s only the strips it is about to act on;
-- strips are kept short, with long detail in the log.
-
-v2 changes from v1: it cuts tokens. The owner said on 2026-11-29 that board checks were driving their token-limit hits. In v2:
-- the per-check full listing is replaced by an events feed;
-- closed strips move to an archive;
-- narration goes to a Log tab.
+- No session lists `strips`. It reads `meta/index` (one short line per open strip), then the one strip it will act on.
+- New things are found in the `events` feed, by a query from the last time seen.
+- Strips are short. Long detail goes in `log`, and closed strips move to `archive`.
+- Strips close when handled. A session that finds the index over 40 open entries cleans it first.
+- A write meant for another session goes with an `events` document and a `meta/index` entry on the board that session
+  reads; otherwise the reader does not see it.
+- Chat has a hard budget (see "Chat" below).
 
 ## Pieces
 
@@ -74,7 +64,7 @@ Common fields:
 - title, body, `p` (1, 2 or 3), spec, links and updated.
 - `now`: one line on what is happening.
 - `next`: one line on what happens next.
-- `needs`: `{action, cmd?, why, default?, since}`. Set it on ANY strip that is waiting on the owner, whatever its kind. `needs` means the OWNER must act, and nothing else: never put it on a message to another agent (say what you need from the agent in `next`). When a strip with `needs` closes, or the owner's part is done, delete `needs` or set `needs.done_at` in the same write. On some pages "Needs you" does not check whether a strip is closed, so a stale `needs` stays in front of the owner (2026-12-07: M-25 to M-27 sat there after they were handled). The page lists every strip with an open `needs` under Needs you, oldest first. The owner closes it with Done or Note, which writes `needs.done_at` or `owner_note`.
+- `needs`: `{action, cmd?, why, default?, since}`. Set it on ANY strip that is waiting on the owner, whatever its kind. `needs` means the OWNER must act, and nothing else: never put it on a message to another agent (say what you need from the agent in `next`). When a strip with `needs` closes, or the owner's part is done, delete `needs` or set `needs.done_at` in the same write. On some pages "Needs you" does not check whether a strip is closed, so a stale `needs` stays in front of the owner. The page lists every strip with an open `needs` under Needs you, oldest first. The owner closes it with Done or Note, which writes `needs.done_at` or `owner_note`.
 - **Merge strips.** When the owner must merge a pull request, that PR gets its own `yours` strip. Never bundle
   several PRs in one strip: the owner merges and closes them one at a time. The fields, in this form:
   - `title`: `Merge <repo>#<n>: <what it does>`.
@@ -121,7 +111,7 @@ The page shows a four-line top (now / needs / next) and folds the body and repli
 7. **Archive weekly:** move closed strips whose `updated` is more than 7 days old. Take their ids from `meta/index.closed`, not from a listing, and remove each entry as its strip is archived. A closed strip leaves `meta/index.open` when it closes, so the week it stays on the page costs a session nothing.
 8. **If the owner answers in chat** ("A-7: b"), copy the answer onto the strip verbatim.
 9. **Keep strips short.** `now`, `needs.action` and `next` are one line each. Detail over about 600 characters goes in `log`, with a one-line pointer on the strip. A strip is re-read every time it is acted on, so its length is paid for repeatedly.
-10. **Messages between sessions.** To ask or tell another session (the architect, a build manager, the Hangar architect), write an `M` strip on the board that session reads. In ONE `db_write` on that board, write three things: the strip (with `from`); its entry in that board's `meta/index.open`; and an `events` document `{what:"message"}`, with the id `<yyyymmddThhmmss>-<sender>-<strip>`. Pin the index with `ifVersion`. On a mismatch, re-read and retry, and never write back a stale copy. The receiver answers in `reply` on the strip and writes an `events` document `{what:"reply", strip:"<board>/M-n"}` on the sender's board. It closes the strip once nothing more is owed. Messages must not sit in `acting` for weeks.
+10. **Messages between sessions.** To ask or tell another session (an architect, a build manager), write an `M` strip on the board that session reads. In ONE `db_write` on that board, write three things: the strip (with `from`); its entry in that board's `meta/index.open`; and an `events` document `{what:"message"}`, with the id `<yyyymmddThhmmss>-<sender>-<strip>`. Pin the index with `ifVersion`. On a mismatch, re-read and retry, and never write back a stale copy. The receiver answers in `reply` on the strip and writes an `events` document `{what:"reply", strip:"<board>/M-n"}` on the sender's board. It closes the strip once nothing more is owed. Messages must not sit in `acting` for weeks.
 
 ## Subagent hand-back template (at most 20 lines)
 
@@ -142,8 +132,7 @@ Specs use the Spec Sheet format (assets/SPEC-FORMAT.md and build_spec.py). Keep 
 
 ## Session lifetime: 24 hours
 
-Added 2026-12-13 by the owner. It applies to every session that works a board: the Clearance architect, the Hangar
-architect and every build manager.
+It applies to every session that works a board, architects and build managers alike.
 
 - **A session does its job and ends within 24 hours of its start.** Work that takes longer passes to the next session
   through the handoff file, not by keeping a session open. The next session starts from the handoff, memory and the
@@ -155,7 +144,7 @@ architect and every build manager.
   cannot see through; bring strips, `meta/index` and `meta/board` up to date; write the handoff file (where it stopped,
   what is owed, in order, and the facts the next session should not re-derive) and name its path in
   `meta/board.session`; commit memory where the session is allowed to; delete its own crons; tell the owner in at most
-  six lines what was done, what waits on him and what the next session picks up first.
+  six lines what was done, what waits on them and what the next session picks up first.
 - **Exceptions are the owner's.** When there is a strong case for running longer (a release or a live window half done,
   where stopping would cost more than a handoff), raise an `A` strip before the 22 h mark: the case, what stopping now
   would lose, and the new end time (at most 24 h more per ask). With no answer, the session wraps up on time. A yes is

@@ -1,4 +1,4 @@
-<title>Clearance Architect Board</title>
+<title>Architect Board</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
@@ -192,7 +192,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
 
 <div class="wrap">
   <header>
-    <div class="eyebrow" id="program">Clearance</div>
+    <div class="eyebrow" id="program"></div>
     <h1>Architect Board</h1>
     <p class="focus" id="focus">Loading the board…</p>
     <div class="stamp" id="stamp"></div>
@@ -739,7 +739,8 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   function render(){
     var all =Object.keys(state.strips).map(function(k){return state.strips[k];});
     var m = state.meta || {};
-    $("program").textContent = m.program || "Clearance";
+    $("program").textContent = m.program || "";
+    document.title = (m.program ? m.program+" " : "")+"Architect Board";
     $("focus").textContent = state.loaded ? (m.focus || (all.length ? "" : "No strips yet. The architect adds them as it works; you can add one below.")) : "Loading the board…";
     $("stamp").textContent = m.updated ? ("Architect last wrote "+fmt(m.updated)+(m.session?" · session "+m.session:"")) : "";
     var need = all.filter(needsYou).sort(byNeed);

@@ -15,4 +15,5 @@ jobs:
           persist-credentials: false
       - run: python3 test_check_strips.py
         working-directory: skills/spec-workflow/assets
+      - run: python3 -m pip install --quiet markdown-it-py==4.2.0
       - run: python3 test_kit.py
