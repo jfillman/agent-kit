@@ -1,0 +1,745 @@
+<title>Strip Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: one working column (max 62rem). "Needs you" is always first; everything else is a rack of strips below it.
+   A strip is three compartments like a flight progress strip: callsign (id) | what | state. Hangar palette:
+   amber = needs the owner, sky = information and links. */
+:root{
+  --bg:#f2efe9; --panel:#faf8f4; --bg2:#e8e3da; --ink:#1b1f24; --muted:#5b6570; --faint:#838b93;
+  --rule:rgba(27,31,36,.14); --rule-solid:#c7c2b8; --accent:#b9791f; --accent-tint:rgba(185,121,31,.10);
+  --link:#2e7ba6; --link-tint:rgba(46,123,166,.10); --good:#3d7a55; --good-tint:rgba(61,122,85,.12);
+  --bad:#a8442f; --bad-tint:rgba(168,68,47,.10);
+  --sans:"IBM Plex Sans","Helvetica Neue",Arial,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0b0d10; --panel:#12161b; --bg2:#171b21; --ink:#e9ecef; --muted:#96a2ac; --faint:#6e7981;
+  --rule:rgba(233,236,239,.14); --rule-solid:rgba(150,162,172,.3); --accent:#e8a33d; --accent-tint:rgba(232,163,61,.12);
+  --link:#6fb2d9; --link-tint:rgba(111,178,217,.12); --good:#7fc79a; --good-tint:rgba(127,199,154,.12);
+  --bad:#e07a63; --bad-tint:rgba(224,122,99,.12); color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0b0d10; --panel:#12161b; --bg2:#171b21; --ink:#e9ecef; --muted:#96a2ac; --faint:#6e7981;
+  --rule:rgba(233,236,239,.14); --rule-solid:rgba(150,162,172,.3); --accent:#e8a33d; --accent-tint:rgba(232,163,61,.12);
+  --link:#6fb2d9; --link-tint:rgba(111,178,217,.12); --good:#7fc79a; --good-tint:rgba(127,199,154,.12);
+  --bad:#e07a63; --bad-tint:rgba(224,122,99,.12); color-scheme:dark }
+
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 64px}
+.wrap{max-width:62rem;margin-inline:auto;display:grid;gap:22px}
+header{display:grid;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{font-size:1.7rem;font-weight:600;line-height:1.2;margin:0;text-wrap:balance}
+.focus{font-size:1.02rem;max-width:46rem;margin:0}
+.stamp{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.note{font-size:13px;color:var(--muted)}
+.banner{border:1px solid var(--bad);background:var(--bad-tint);padding:8px 12px;font-size:13.5px}
+.protowarn{border-left:3px solid var(--bad);background:var(--bad-tint);color:var(--bad);padding:4px 10px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.counts{display:flex;flex-wrap:wrap;gap:8px}
+.count{font-family:var(--mono);font-size:12px;border:1px solid var(--rule-solid);padding:3px 9px;color:var(--muted);background:var(--panel)}
+.count b{color:var(--ink);font-weight:600}
+.count.hot{border-color:var(--accent);color:var(--accent)} .count.hot b{color:var(--accent)}
+.count.stale{border-color:var(--bad);color:var(--bad)} .count.stale b{color:var(--bad)}
+
+section{display:grid;gap:8px;min-width:0}
+.sec-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--rule-solid);padding-bottom:6px}
+h2{font-size:1.05rem;font-weight:600;margin:0}
+.sec-head .sub{font-size:13px;color:var(--muted)}
+.empty{font-size:13.5px;color:var(--muted);padding:10px 0}
+h3.group{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+h3.group:first-child{margin-top:4px} h3.group .n{color:var(--ink);font-weight:600}
+
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{font:inherit;font-family:var(--mono);font-size:12.5px;padding:5px 11px;border:1px solid var(--rule-solid);background:var(--panel);color:var(--muted);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.search{font:inherit;font-size:13.5px;padding:5px 9px;border:1px solid var(--rule-solid);background:var(--panel);color:var(--ink);min-width:0;flex:1 1 180px;max-width:280px}
+
+/* the strip */
+.strip{display:grid;grid-template-columns:5.2rem minmax(0,1fr) auto;border:1px solid var(--rule-solid);background:var(--panel)}
+.strip + .strip{margin-top:-1px}
+.strip.need{border-color:var(--accent);position:relative;z-index:1}
+.cs{font-family:var(--mono);font-weight:600;font-size:13.5px;padding:10px 10px;border-right:1px solid var(--rule);display:grid;align-content:start;gap:2px}
+.cs small{font-weight:400;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.strip.need .cs{background:var(--accent-tint);color:var(--accent)}
+.what{padding:9px 12px;min-width:0;display:grid;gap:5px}
+.title{font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.body{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;max-width:46rem}
+.meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.meta a{color:var(--link)}
+.st{padding:10px 10px;border-left:1px solid var(--rule);display:grid;align-content:start;justify-items:end;gap:6px;min-width:6.4rem}
+.chip{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--rule-solid);padding:1px 6px;color:var(--muted);white-space:nowrap}
+.chip.amber{border-color:var(--accent);color:var(--accent)} .chip.good{border-color:var(--good);color:var(--good)}
+.chip.bad{border-color:var(--bad);color:var(--bad)} .chip.sky{border-color:var(--link);color:var(--link)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:13.5px}
+.kv dt{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.answered{border-left:2px solid var(--good);padding:4px 10px;background:var(--good-tint);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ownernote{border-left:2px solid var(--link);padding:4px 10px;background:var(--link-tint);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* the four-line top: Now / Needs you / Next (links live in .meta) */
+.top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:14px}
+.top dt{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:2px}
+.top dd{margin:0;overflow-wrap:anywhere}
+.top dt.needs{color:var(--accent)}
+details.detail summary{cursor:pointer;font-size:13px;color:var(--muted)}
+details.detail[open] summary{margin-bottom:5px}
+/* an owner action carried by any strip */
+.needbox{border:1px solid var(--accent);background:var(--accent-tint);padding:7px 10px;display:grid;gap:6px}
+.needbox .act-line{font-weight:600;overflow-wrap:anywhere}
+.needbox .why{font-size:13px;color:var(--muted)}
+pre.cmd{margin:0;font-family:var(--mono);font-size:12.5px;background:var(--bg);border:1px solid var(--rule-solid);padding:6px 8px;white-space:pre-wrap;overflow-wrap:anywhere}
+
+form.ans{display:grid;gap:8px;border-top:1px dashed var(--rule-solid);padding-top:8px;margin-top:2px}
+.opts{display:grid;gap:4px}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;font-size:14px;padding:3px 0}
+.opt .rec{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent);padding:0 5px;margin-left:6px;white-space:nowrap}
+textarea,input[type=text],select{font:inherit;font-size:14px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--rule-solid);background:var(--bg);color:var(--ink)}
+textarea{min-height:2.6rem;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button.act{font:inherit;font-size:13.5px;font-weight:600;padding:6px 12px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+button.act.quiet{background:transparent;color:var(--ink);border-color:var(--rule-solid);font-weight:500}
+button.act[disabled]{opacity:.5;cursor:default}
+button.copy{margin-top:4px;font-size:12px;padding:3px 8px}
+.msg{font-size:13px;color:var(--muted)} .msg.err{color:var(--bad)}
+details.how{border:1px solid var(--rule-solid);background:var(--panel);padding:8px 12px}
+details.how summary{cursor:pointer;font-weight:600}
+details.how ol{margin:8px 0 4px;padding-left:1.3em;max-width:46rem} details.how li{margin-bottom:5px}
+details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);padding:.05em .3em}
+.newstrip{border:1px solid var(--rule-solid);background:var(--panel);padding:10px 12px;display:grid;gap:8px}
+.grid2{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:8px}
+/* running log */
+.log{display:grid;border:1px solid var(--rule-solid);background:var(--panel)}
+.logrow{display:grid;grid-template-columns:7.6rem 4.6rem 6.4rem minmax(0,1fr);gap:8px;padding:6px 10px;border-top:1px solid var(--rule);font-size:13.5px;align-items:start}
+.logrow:first-child{border-top:0}
+.logrow .t,.logrow .sid,.logrow .lk{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding-top:2px}
+.logrow .sid{color:var(--ink);font-weight:600}
+.logrow .tx{overflow-wrap:anywhere;white-space:pre-wrap}
+.logrow details summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+.logrow pre{margin:4px 0 0;font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:640px){
+  .strip{grid-template-columns:4.2rem minmax(0,1fr)} .st{grid-column:1 / -1;border-left:0;border-top:1px solid var(--rule);justify-items:start;display:flex;flex-wrap:wrap}
+  .grid2{grid-template-columns:1fr}
+  .logrow{grid-template-columns:1fr} .logrow .t{order:0}
+}
+[hidden]{display:none!important}
+.stog{all:unset;display:grid;gap:7px;cursor:pointer}
+.stog:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+/* Status line: what the session is running right now, and a red banner when it has gone quiet with work queued. */
+.status{display:grid;gap:6px;border:1px solid var(--rule-solid);background:var(--panel);padding:10px 12px}
+.status .hd{font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap;align-items:baseline}
+.status .hd b{color:var(--ink)}
+.status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--faint);margin-right:6px;vertical-align:middle}
+.status .dot.on{background:var(--good);box-shadow:0 0 0 3px var(--good-tint);animation:pulse 2s ease-in-out infinite}
+.status .dot.off{background:var(--bad)}
+@keyframes pulse{50%{box-shadow:0 0 0 6px transparent}}
+@media (prefers-reduced-motion: reduce){ .status .dot.on{animation:none} }
+.run{display:grid;grid-template-columns:auto 1fr auto;gap:10px;font-size:13.5px;align-items:baseline;border-top:1px dashed var(--rule);padding-top:5px}
+.run .w{font-family:var(--mono);font-size:12px;color:var(--link)} .run .a{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.stall{border:1px solid var(--bad);background:var(--bad-tint);color:var(--bad);padding:6px 10px;font-size:13.5px;font-weight:500}
+/* Progress: one card per series, a segmented bar of its packages, chips per package; then the waves as lanes. */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:10px}
+.scard{border:1px solid var(--rule-solid);background:var(--panel);padding:10px 12px;display:grid;gap:7px}
+.scard.open{grid-column:1/-1;border-color:var(--link)}
+.scard .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.scard .nm{font-weight:600} .scard .nm .sid{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:6px}
+.scard .pc{font-family:var(--mono);font-size:13px;font-weight:600}
+.bar{display:flex;height:10px;background:var(--bg2);overflow:hidden;border-radius:2px}
+.bar span{display:block;height:100%;transition:width .6s ease}
+.bar .done{background:var(--good)} .bar .built{background:color-mix(in srgb,var(--good) 55%,transparent)}
+.bar .active{background:var(--link);background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.22) 5px 10px);background-size:28px 28px;animation:slide 1.6s linear infinite}
+.bar .blocked{background:var(--bad)} .bar .todo{background:transparent}
+@keyframes slide{to{background-position:28px 0}}
+@media (prefers-reduced-motion: reduce){ .bar .active{animation:none} .bar span{transition:none} }
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:-1px;border:1px solid var(--rule-solid)}
+.legend .done{background:var(--good)} .legend .built{background:color-mix(in srgb,var(--good) 55%,transparent)} .legend .active{background:var(--link)} .legend .blocked{background:var(--bad)} .legend .todo{background:var(--bg2)}
+.smeta{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.pk{font-family:var(--mono);font-size:11.5px;padding:2px 7px;border:1px solid var(--rule-solid);background:var(--bg)}
+.pk.done{border-color:var(--good);color:var(--good);background:var(--good-tint)} .pk.built{border-color:var(--good);color:var(--good)}
+.pk.active{border-color:var(--link);color:var(--link);background:var(--link-tint)} .pk.blocked{border-color:var(--bad);color:var(--bad);background:var(--bad-tint)}
+.pk.later{opacity:.55;border-style:dashed}
+.pklist{display:grid;gap:3px;font-size:13.5px}
+.pkrow{display:grid;grid-template-columns:6.5rem 1fr auto;gap:10px;align-items:baseline;border-top:1px dashed var(--rule);padding-top:3px}
+.pkrow .i{font-family:var(--mono);font-size:12px} .pkrow .s{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.waves{display:grid;gap:8px;margin-top:6px}
+.wave{display:grid;grid-template-columns:9.5rem 1fr 3.2rem;gap:12px;align-items:center;border:1px solid var(--rule-solid);background:var(--panel);padding:8px 12px;position:relative}
+.wave.cur{border-color:var(--link);box-shadow:inset 3px 0 0 var(--link)} .wave.fin{box-shadow:inset 3px 0 0 var(--good)}
+.wave .wn{font-weight:600;font-size:14px} .wave .wn small{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:400}
+.wave .wb{display:grid;gap:5px} .wave .pc{font-family:var(--mono);font-size:13px;font-weight:600;text-align:right}
+.wave details{grid-column:1/-1;font-size:13px;color:var(--muted)} .wave details summary{cursor:pointer;font-family:var(--mono);font-size:11.5px}
+@media (max-width:640px){ .wave{grid-template-columns:1fr auto} .wave .wb{grid-column:1/-1} .pkrow{grid-template-columns:5.5rem 1fr} .pkrow .s{grid-column:2} }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow" id="program">Program</div>
+    <h1>Strip Board</h1>
+    <p class="focus" id="focus">Loading the board…</p>
+    <div class="stamp" id="stamp"></div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="counts" id="counts"></div>
+    <div class="status" id="status" hidden></div>
+  </header>
+
+  <section aria-labelledby="h-need">
+    <div class="sec-head"><h2 id="h-need">Needs you</h2><span class="sub">Every question, decision and step that only you can take, from any strip. Nothing else on this page needs you.</span></div>
+    <div id="need"></div>
+  </section>
+
+  <section aria-labelledby="h-prog" id="prog-sec" hidden>
+    <div class="sec-head"><h2 id="h-prog">Progress</h2><span class="sub">Every series and its work packages, from the build spec. Tap a series for its packages. Waves below.</span></div>
+    <div class="legend"><span><i class="done"></i>live / done</span><span><i class="built"></i>merged, not live</span><span><i class="active"></i>in progress</span><span><i class="blocked"></i>blocked</span><span><i class="todo"></i>not started</span><span>dashed chip = later / on a trigger (not counted)</span></div>
+    <div class="pgrid" id="pgrid"></div>
+    <div class="sec-head" style="margin-top:14px"><h3 class="group" style="margin:0">Waves</h3><span class="sub">Each wave's packages across every series; the gate is what closes it.</span></div>
+    <div class="waves" id="waves"></div>
+  </section>
+
+  <section aria-labelledby="h-rack">
+    <div class="sec-head">
+      <h2 id="h-rack">The rack</h2>
+      <div class="tabs" role="tablist" id="tabs"></div>
+      <input class="search" id="q" type="text" placeholder="Filter by id or word" aria-label="Filter strips">
+    </div>
+    <div id="rack"></div>
+  </section>
+
+  <section aria-labelledby="h-new">
+    <div class="sec-head"><h2 id="h-new">Add a strip</h2><span class="sub">A question, a bug or a request for Claude. It is read at the start of the next turn.</span></div>
+    <form class="newstrip" id="newform">
+      <div class="grid2">
+        <select id="new-kind" aria-label="Kind">
+          <option value="request">Request</option><option value="question">Question</option><option value="bug">Bug or issue</option><option value="note">Note</option>
+        </select>
+        <input id="new-title" type="text" placeholder="One line: what is it?" aria-label="Title" maxlength="200">
+      </div>
+      <textarea id="new-body" placeholder="Details (optional)" aria-label="Details" maxlength="4000"></textarea>
+      <div class="row"><button class="act" type="submit" id="new-go">Add strip</button><span class="msg" id="new-msg"></span></div>
+    </form>
+  </section>
+
+  <details class="how">
+    <summary>How this board works</summary>
+    <ol>
+      <li><strong>Everything goes on a strip.</strong> A strip has an id that never changes and is never reused: <code>A</code> ask, <code>Y</code> yours, <code>I</code> issue, <code>W</code> work, <code>C</code> change, <code>R</code> unverified, <code>O</code> one you added.</li>
+      <li><strong>Needs you is the whole list.</strong> Any strip, of any kind, can carry an action for you (what to do, the exact command or link, and why it is yours). Every one shows in Needs you, oldest first within priority, with its age. Press Done when it is done; Claude checks the result and clears it.</li>
+      <li><strong>Each strip opens with four lines:</strong> Now (one sentence on where it stands), Needs you, Next (what Claude does next), and its links. History and detail sit behind "Detail".</li>
+      <li><strong>Chat stays short; the Log holds the rest.</strong> Progress, CI results, merges, subagent reports and checks go to the Log tab. Chat carries only what changed that matters and what needs you; a quiet check says nothing.</li>
+      <li><strong>A question is never asked only in chat.</strong> Each ask carries its options, Claude's recommendation, what it blocks, and what Claude does if you say nothing. Things that cannot be undone, or that only you may do, never have a default.</li>
+      <li><strong>Answer here or in chat.</strong> Pick an option and press Answer, or type <code>A-7: b</code> in chat. A chat answer is copied onto the strip word for word.</li>
+      <li><strong>Claude reads your changes, not the whole board.</strong> Every answer, note, Done and new strip you make here is recorded as an event; Claude reads the events since its last check, so nothing you write is missed and nothing else is re-read.</li>
+      <li><strong>A change says where it is live and how that was checked.</strong> Anything claimed but not proven gets its own <code>R</code> strip until it is.</li>
+      <li><strong>Strips are closed, never deleted.</strong> Answered asks stay under Decided. Fixed issues and finished work move to Closed, and after a week to the Archive tab, so the working rack stays short.</li>
+    </ol>
+  </details>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KINDS = {
+    ask:   {letter:"A", name:"Ask",        open:["open"]},
+    yours: {letter:"Y", name:"Yours",      open:["open"]},
+    issue: {letter:"I", name:"Issue",      open:["new","diagnosing","fix-open","known-limit"]},
+    work:  {letter:"W", name:"Work",       open:["queued","running","review","blocked"]},
+    change:{letter:"C", name:"Change",     open:[]},
+    risk:  {letter:"R", name:"Unverified", open:["open"]},
+    owner: {letter:"O", name:"From you",   open:["open"]}
+  };
+  // States that close a strip. Anything else is still outstanding, so a new or misspelled state stays visible.
+  var CLOSED = {
+    issue: ["fixed","accepted","done","closed","resolved","verified","withdrawn","duplicate"],
+    work:  ["done","declined","withdrawn","superseded","cancelled"],
+    yours: null, risk: null  // only "open" is open
+  };
+  function closed(s){ var c=CLOSED[s.kind]; if(c===null) return s.state!=="open"; return !!c && c.indexOf(s.state)>=0; }
+  // An owner action on any strip: s.needs = {action, cmd?, why?, default?, since?, done_at?}.
+  function needsOpen(s){ return !!(s.needs && typeof s.needs==="object" && s.needs.action && !s.needs.done_at && !(s.kind==="ask" && s.state!=="open")); }
+  function needsYou(s){ return ((s.kind==="ask"||s.kind==="yours") && s.state==="open") || needsOpen(s); }
+  // Protocol check (STRIP-BOARD-PROTOCOL.md). The same rules as check_strips.py, and this block is the same in both board pages (CI checks that): change all three together.
+  // The GitHub owner is never hardcoded: it comes from the strip's PR link, and the merge command must name the same one.
+  var MERGE_TITLE=/^Merge ([\w.-]+)#(\d+): \S/, PR_URL=/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/,
+      PREFIX_KIND={A:["ask"],Y:["yours"],M:["mgr","message"],W:["work"],S:["spec"],P:["advice"],O:["owner"],C:["change"],R:["risk"],I:["issue"]},
+      DONE_STATES=["done","closed","answered","withdrawn","superseded","declined","accepted","parked","cancelled","live","verified","fixed"],
+      MERGE_FORM="gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <40-hex sha> [--delete-branch]";
+  function mergeCmd(cmd){
+    var t=String(cmd||"").trim().split(/\s+/), r={};
+    if (t.length<4||t[0]!=="gh"||t[1]!=="pr"||t[2]!=="merge"||!/^\d+$/.test(t[3])) { r.problem="needs.cmd must be '"+MERGE_FORM+"'"; return r; }
+    r.num=t[3]; var merge=false, sha=null;
+    for (var i=4;i<t.length;){
+      var f=t[i];
+      if ((f==="--repo"||f==="-R")&&i+1<t.length){ r.repo=t[i+1]; i+=2; }
+      else if (f==="--match-head-commit"&&i+1<t.length){ sha=t[i+1]; i+=2; }
+      else if (f==="--merge"){ merge=true; i++; }
+      else if (f==="--delete-branch"){ i++; }
+      else { r.problem="needs.cmd has '"+f+"'; the form is '"+MERGE_FORM+"'"; return r; }
+    }
+    if (!r.repo||r.repo.split("/").length!==2) r.problem="needs.cmd must name the repository as --repo <owner>/<repo>";
+    else if (!merge) r.problem="needs.cmd must use --merge (these repositories keep merge commits)";
+    else if (!sha||!/^[0-9a-f]{40}$/.test(sha)) r.problem="needs.cmd must pin --match-head-commit <full 40-hex sha of the head you checked>";
+    return r;
+  }
+  // A machine time is ISO-8601 with a zone; without one, Date() would read it as local time.
+  function isoTime(v){ return typeof v==="string" && /(Z|[+-]\d\d:?\d\d)$/.test(v) && !isNaN(new Date(v).getTime()) ? new Date(v).getTime() : NaN; }
+  function protocolProblems(s){
+    var out=[], now=Date.now()+12e4, id=String(s.id||"?"), pre=id.split("-")[0], n=s.needs;
+    if (PREFIX_KIND[pre] && PREFIX_KIND[pre].indexOf(s.kind)<0) out.push("id "+id+" needs kind '"+PREFIX_KIND[pre][0]+"', not '"+s.kind+"'");
+    if (s.kind==="yours" && s.state!=="open" && s.state!=="done") out.push("a yours strip is 'open' or 'done', not '"+s.state+"' (anything else hides it as closed)");
+    if (s.links!=null){ if(!Array.isArray(s.links)) out.push("links must be a list");
+      else s.links.forEach(function(l){ if(!l||typeof l!=="object"||!/^https:\/\//.test(String(l.url||""))) out.push("each link is {label, url} with a full https URL"); }); }
+    ["created","updated"].forEach(function(f){ if(s[f]){ var t=isoTime(s[f]); if(isNaN(t)) out.push(f+" is not an ISO time with a zone"); else if(t>now) out.push(f+" is in the future"); } });
+    var isClosed = DONE_STATES.indexOf(s.state)>=0;
+    if (n!=null){
+      if (typeof n!=="object") out.push("needs must be an object");
+      else {
+        if (s.kind==="mgr"||s.kind==="message") out.push("needs is for the owner only, not on a message");
+        if (isClosed && !n.done_at) out.push("closed strip still has an open needs");
+        if (!n.done_at){ ["action","why","since"].forEach(function(f){ if(!n[f]) out.push("needs."+f+" is missing"); });
+          if (n.since){ var ts=isoTime(n.since); if(isNaN(ts)) out.push("needs.since is not an ISO time with a zone"); else if(ts>now) out.push("needs.since is in the future"); } }
+      }
+    } else if (s.kind==="yours" && s.state==="open") out.push("an open yours strip needs a needs object with the action");
+    if (s.kind==="yours" && /^Merge/.test(s.title||"")){
+      var m=MERGE_TITLE.exec(s.title||""), ownerRepo=null;
+      if (!m) out.push("a merge strip covers one PR, titled 'Merge <repo>#<n>: <what it does>'");
+      else {
+        var L=Array.isArray(s.links)?s.links:[];
+        if (L.length!==1) out.push("a merge strip has exactly one link, to its PR");
+        else { var u=PR_URL.exec(String((L[0]&&L[0].url)||"")); if(!u||u[2]!==m[1]||u[3]!==m[2]) out.push("the link must be https://github.com/<owner>/"+m[1]+"/pull/"+m[2]); else ownerRepo=u[1]+"/"+m[1]; }
+        if (!(n&&n.done_at)){ var c=mergeCmd(n&&n.cmd);
+          if (c.problem) out.push(c.problem);
+          else if (c.num!==m[2]||c.repo.split("/")[1]!==m[1]) out.push("needs.cmd merges "+c.repo+"#"+c.num+", but the strip is "+m[1]+"#"+m[2]);
+          else if (ownerRepo && c.repo!==ownerRepo) out.push("needs.cmd names "+c.repo+", but the link is "+ownerRepo); }
+      }
+    }
+    if (s.kind==="ask"){
+      var o=Array.isArray(s.options)?s.options:[];
+      if (!o.length) out.push("an ask needs options [{key, label, note?}]");
+      else { var keys=o.map(function(x){return x&&x.key;});
+        if (o.some(function(x){return !x||typeof x!=="object"||!x.key||typeof x.label!=="string";})) out.push("each option is {key, label, note?}");
+        if (keys.indexOf(s.recommend)<0) out.push("recommend is not one of the option keys"); }
+    }
+    return out;
+  }
+  // Warn on live strips, and on a closed one only while it still puts a needs in front of the owner.
+  function warnable(s){ return DONE_STATES.indexOf(s.state)<0 || !!(s.needs && typeof s.needs==="object" && !s.needs.done_at); }
+  var ISSUE_GROUPS = [
+    {id:"todo",  label:"Needs a fix",     states:null},
+    {id:"fix",   label:"Fix in progress", states:["fixing","fix-open","building","verifying"]},
+    {id:"limit", label:"Known limits",    states:["known-limit"]}
+  ];
+  function issueGroup(s){ for(var i=1;i<ISSUE_GROUPS.length;i++){ if(ISSUE_GROUPS[i].states.indexOf(s.state)>=0) return i; } return 0; }
+  var SEV = {high:0, medium:1, low:2};
+  function bySev(a,b){ return ((a.sev in SEV?SEV[a.sev]:1)-(b.sev in SEV?SEV[b.sev]:1)) || byPrio(a,b); }
+  var TABS = [
+    {id:"work",   label:"In flight",  test:function(s){return s.kind==="work" && !closed(s);}},
+    {id:"issue",  label:"Issues",     test:function(s){return s.kind==="issue" && !closed(s);}},
+    {id:"change", label:"Shipped",    test:function(s){return s.kind==="change";}},
+    {id:"risk",   label:"Unverified", test:function(s){return s.kind==="risk" && s.state==="open";}},
+    {id:"owner",  label:"From you",   test:function(s){return s.kind==="owner";}},
+    {id:"decided",label:"Decided",    test:function(s){return s.kind==="ask" && s.state!=="open";}},
+    {id:"closed", label:"Closed",     test:function(s){return (s.kind==="yours"||s.kind==="work"||s.kind==="issue"||s.kind==="risk") && closed(s);}},
+    {id:"log",    label:"Log",        special:true},
+    {id:"archive",label:"Archive",    special:true}
+  ];
+  var CHIP = {open:"amber", "new":"bad", diagnosing:"amber", "fix-open":"sky", "known-limit":"", fixed:"good", accepted:"", fixing:"sky", building:"sky", verifying:"sky", diagnosed:"amber",
+              queued:"", running:"sky", review:"sky", blocked:"bad", done:"good", merged:"sky", live:"good", verified:"good",
+              answered:"good", withdrawn:"", closed:""};
+  var state = {strips:{}, meta:null, tab:"work", q:"", db:null, loaded:false, drafts:{}, log:[], logLoaded:false, archive:null, archiveLoading:false, plan:[], waves:null, openSeries:{}, openGates:{}};
+  try { var t = localStorage.getItem("sb-tab"); if (t) state.tab = t; } catch(e){}
+
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){ var e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; }
+  function fmt(iso){ if(!iso) return ""; var d=new Date(iso); if(isNaN(d)) return iso;
+    var p=function(n){return String(n).padStart(2,"0");};
+    return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes()); }
+  function age(iso){ if(!iso) return ""; var ms=Date.now()-new Date(iso).getTime(); if(isNaN(ms)||ms<0) return "";
+    var h=ms/36e5; if(h<1) return Math.max(1,Math.round(ms/6e4))+"m"; if(h<48) return Math.round(h)+"h"; return Math.round(h/24)+"d"; }
+  function needSince(s){ return (s.needs && s.needs.since) || s.created || s.updated || ""; }
+  function num(s){ var m=/-(\d+)$/.exec(s.id||""); return m?parseInt(m[1],10):0; }
+  function byPrio(a,b){ return ((a.p||2)-(b.p||2)) || (num(a)-num(b)); }
+  function byNeed(a,b){ return ((a.p||2)-(b.p||2)) || String(needSince(a)).localeCompare(String(needSince(b))) || (num(a)-num(b)); }
+  function newest(a,b){ return String(b.updated||"").localeCompare(String(a.updated||"")) || (num(b)-num(a)); }
+
+  function links(s){
+    var box = el("div","meta");
+    if (s.spec) box.appendChild(el("span",null,"spec "+s.spec));
+    (Array.isArray(s.links)?s.links:[]).forEach(function(l){
+      if(!l||typeof l.url!=="string"||!/^https:\/\//.test(l.url)) return;
+      var a=el("a",null,l.label||l.url); a.href=l.url; a.target="_blank"; a.rel="noopener"; box.appendChild(a); });
+    if (s.updated) box.appendChild(el("span",null,"updated "+fmt(s.updated)));
+    return box;
+  }
+
+  // Record every owner write as an event, so Claude reads only what the owner changed.
+  function event(stripId, what){
+    if(!state.db) return Promise.resolve();
+    var now=new Date().toISOString(); var id=now.replace(/[^0-9]/g,"").slice(0,17)+"-"+Math.random().toString(36).slice(2,7);
+    return state.db.doc("events/"+id).set({at:now, strip:stripId, what:what, by:"owner"}).catch(function(){});
+  }
+
+  // Copy a needs.cmd. The clipboard API can be refused inside a sandboxed frame, so fall back to selecting the text.
+  function copyCmd(text, pre, btn){
+    function done(label){ btn.textContent=label; setTimeout(function(){ btn.textContent="Copy command"; }, 2000); }
+    function select(){ var r=document.createRange(); r.selectNodeContents(pre); var s=window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      var ok=false; try{ ok=document.execCommand("copy"); }catch(e){} done(ok?"Copied":"Selected: press Cmd-C"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ done("Copied"); }, select);
+    else select();
+  }
+
+  function needBox(s){
+    var n=s.needs; var box=el("div","needbox");
+    box.appendChild(el("div","act-line", n.action));
+    if (n.cmd){ var pre=el("pre","cmd", n.cmd); box.appendChild(pre);
+      var cb=el("button","act quiet copy","Copy command"); cb.type="button";
+      cb.onclick=function(){ copyCmd(n.cmd, pre, cb); }; box.appendChild(cb); }
+    var bits=[]; if(n.why) bits.push("Why it's yours: "+n.why); if(n["default"]) bits.push("If you do nothing: "+n["default"]);
+    var a=age(needSince(s)); if(a) bits.push("waiting "+a);
+    if (bits.length) box.appendChild(el("div","why", bits.join(" · ")));
+    var f=el("form","ans"); f.style.borderTop="0"; f.style.paddingTop="0";
+    var ta=document.createElement("textarea"); ta.placeholder="Note for Claude (optional)"; ta.maxLength=4000;
+    var key="need-"+s.id; ta.value=(state.drafts[key]&&state.drafts[key].text)||"";
+    ta.addEventListener("input",function(){ (state.drafts[key]=state.drafts[key]||{}).text=ta.value; });
+    var row=el("div","row"); var b=el("button","act","Done"); b.type="submit"; var b2=el("button","act quiet","Note only"); b2.type="button"; var m=el("span","msg");
+    row.appendChild(b); row.appendChild(b2); row.appendChild(m); f.appendChild(ta); f.appendChild(row);
+    function go(done){ var now=new Date().toISOString(); var text=(ta.value||"").trim();
+      if(!done && !text){ m.className="msg err"; m.textContent="Type a note first."; return; }
+      var patch={updated:now}; var nn={}; Object.keys(n).forEach(function(k){nn[k]=n[k];});
+      if(done){ nn.done_at=now; nn.done_by="owner"; } if(text){ nn.owner_note=text; } patch.needs=nn;
+      write(state.db.doc("strips/"+s.id), patch, m, b, s.id, done?"needs-done":"needs-note").then(function(ok){ if(ok) delete state.drafts[key]; }); }
+    f.addEventListener("submit",function(ev){ ev.preventDefault(); go(true); });
+    b2.addEventListener("click",function(){ go(false); });
+    box.appendChild(f); return box;
+  }
+
+  function strip(s, need){
+    var k = KINDS[s.kind] || {name:s.kind||"?"};
+    var root = el("article","strip"+(need?" need":"")); root.setAttribute("aria-label", s.id+" "+(s.title||""));
+    var cs = el("div","cs", s.id); cs.appendChild(el("small",null,k.name)); root.appendChild(cs);
+    var what = el("div","what");
+    what.appendChild(el("div","title", s.title||"(no title)"));
+    var pp=protocolProblems(s); if (pp.length && warnable(s)) what.appendChild(el("div","protowarn","Breaks protocol: "+pp.join("; ")));
+    var hasTop = !!(s.now || s.next);
+    if (hasTop){
+      var top=el("dl","top");
+      if (s.now){ top.appendChild(el("dt",null,"Now")); top.appendChild(el("dd",null,s.now)); }
+      if (needsOpen(s)){ var dt=el("dt","needs","Needs you"); top.appendChild(dt); top.appendChild(el("dd",null,s.needs.action)); }
+      if (s.next){ top.appendChild(el("dt",null,"Next")); top.appendChild(el("dd",null,s.next)); }
+      what.appendChild(top);
+    }
+    if (need && needsOpen(s)) what.appendChild(needBox(s));
+    // Detail: the body and Claude's replies. Behind a fold when the strip has a four-line top.
+    var detail = hasTop ? document.createElement("details") : what;
+    if (hasTop){ detail.className="detail"; var sm=document.createElement("summary"); sm.textContent="Detail"; detail.appendChild(sm); }
+    if (s.body) detail.appendChild(el("div","body", s.body));
+    if (s.kind==="ask"){
+      var kv = el("dl","kv");
+      if (s.blocks){ kv.appendChild(el("dt",null,"Blocks")); kv.appendChild(el("dd",null,s.blocks)); }
+      if (s.fallback){ kv.appendChild(el("dt",null,"If no answer")); kv.appendChild(el("dd",null,s.fallback)); }
+      if (kv.children.length) what.appendChild(kv);
+    }
+    if (s.kind==="change"){
+      var kv2 = el("dl","kv");
+      if (s.live){ kv2.appendChild(el("dt",null,"Live")); kv2.appendChild(el("dd",null,s.live)); }
+      if (s.checked){ kv2.appendChild(el("dt",null,"Checked")); kv2.appendChild(el("dd",null,s.checked)); }
+      if (s.unverified){ kv2.appendChild(el("dt",null,"Not checked")); kv2.appendChild(el("dd",null,s.unverified)); }
+      if (kv2.children.length) detail.appendChild(kv2);
+    }
+    if (s.answer && (s.answer.choice || s.answer.text)){
+      var opt = (Array.isArray(s.options)?s.options:[]).filter(function(o){return o.key===s.answer.choice;})[0];
+      var line = "Answered"+(s.answer.at?" "+fmt(s.answer.at):"")+": "+(opt?opt.label:(s.answer.choice||""))+(s.answer.text?(opt||s.answer.choice?"\n":"")+s.answer.text:"");
+      what.appendChild(el("div","answered", line));
+    }
+    if (s.note) what.appendChild(el("div","ownernote","Your note: "+s.note));
+    if (s.needs && s.needs.done_at) detail.appendChild(el("div","answered","You marked done "+fmt(s.needs.done_at)+": "+s.needs.action+(s.needs.owner_note?"\n"+s.needs.owner_note:"")));
+    if (s.reply) detail.appendChild(el("div","answered","Claude: "+s.reply));
+    if (s.note_claude) detail.appendChild(el("div","answered","Claude's note: "+s.note_claude));
+    if (hasTop && detail.children.length>1) what.appendChild(detail);
+    what.appendChild(links(s));
+    if (need && s.kind==="ask" && s.state==="open") what.appendChild(askForm(s));
+    else if (need && s.kind==="yours" && s.state==="open") what.appendChild(doneForm(s));
+    else if (!need) what.appendChild(noteForm(s));
+    root.appendChild(what);
+    var st = el("div","st");
+    st.appendChild(el("span","chip "+(CHIP[s.state]||""), s.state||"?"));
+    if (s.sev) st.appendChild(el("span","chip "+(s.sev==="high"?"bad":s.sev==="medium"?"amber":""), s.sev));
+    if (need){ var a=age(needSince(s)); if(a) st.appendChild(el("span","chip"+(Date.now()-new Date(needSince(s)).getTime()>864e5?" bad":""),"waiting "+a)); }
+    root.appendChild(st);
+    return root;
+  }
+
+  function write(ref, patch, msg, btn, stripId, what){
+    if(!state.db){ msg.textContent="The board's store is not available in this view."; msg.className="msg err"; return Promise.resolve(false); }
+    if(btn) btn.disabled=true; msg.className="msg"; msg.textContent="Saving…";
+    return ref.update(patch).then(function(){ msg.textContent="Saved."; if(btn) btn.disabled=false; return event(stripId, what).then(function(){ return true; }); })
+      .catch(function(e){ msg.className="msg err"; msg.textContent="Not saved ("+((e&&e.code)||"error")+"). Try again, or answer in chat."; if(btn) btn.disabled=false; return false; });
+  }
+
+  function askForm(s){
+    var f = el("form","ans"); var name="opt-"+s.id; var opts=el("div","opts");
+    (Array.isArray(s.options)?s.options:[]).forEach(function(o,i){
+      var lab=el("label","opt"); var r=document.createElement("input"); r.type="radio"; r.name=name; r.value=o.key; r.id=name+"-"+i;
+      if (state.drafts[s.id] && state.drafts[s.id].choice===o.key) r.checked=true;
+      r.addEventListener("change",function(){ (state.drafts[s.id]=state.drafts[s.id]||{}).choice=o.key; });
+      var t=el("span"); t.appendChild(el("strong",null,o.key+". ")); t.appendChild(document.createTextNode(o.label||""));
+      if (s.recommend===o.key) t.appendChild(el("span","rec","recommended"));
+      if (o.note){ t.appendChild(document.createElement("br")); t.appendChild(el("span","note",o.note)); }
+      lab.appendChild(r); lab.appendChild(t); opts.appendChild(lab); });
+    f.appendChild(opts);
+    var ta=document.createElement("textarea"); ta.id="txt-"+s.id; ta.placeholder="Something else, or a comment (optional)"; ta.maxLength=4000;
+    ta.value=(state.drafts[s.id]&&state.drafts[s.id].text)||"";
+    ta.addEventListener("input",function(){ (state.drafts[s.id]=state.drafts[s.id]||{}).text=ta.value; });
+    f.appendChild(ta);
+    var row=el("div","row"); var b=el("button","act","Answer "+s.id); b.type="submit"; var m=el("span","msg"); row.appendChild(b); row.appendChild(m); f.appendChild(row);
+    f.addEventListener("submit",function(ev){ ev.preventDefault();
+      var d=state.drafts[s.id]||{}; var choice=d.choice||""; var text=(ta.value||"").trim();
+      if(!choice && !text){ m.className="msg err"; m.textContent="Pick an option or type an answer."; return; }
+      var now=new Date().toISOString();
+      write(state.db.doc("strips/"+s.id), {answer:{choice:choice,text:text,at:now,by:"owner"}, state:"answered", updated:now}, m, b, s.id, "answer")
+        .then(function(ok){ if(ok) delete state.drafts[s.id]; });
+    });
+    return f;
+  }
+  function doneForm(s){
+    var f=el("form","ans"); var ta=document.createElement("textarea"); ta.id="txt-"+s.id; ta.placeholder="Note for Claude (optional)"; ta.maxLength=4000;
+    ta.value=(state.drafts[s.id]&&state.drafts[s.id].text)||""; ta.addEventListener("input",function(){ (state.drafts[s.id]=state.drafts[s.id]||{}).text=ta.value; });
+    f.appendChild(ta);
+    var row=el("div","row"); var b=el("button","act","Mark "+s.id+" done"); b.type="submit";
+    var b2=el("button","act quiet","Save note only"); b2.type="button"; var m=el("span","msg");
+    row.appendChild(b); row.appendChild(b2); row.appendChild(m); f.appendChild(row);
+    function go(done){ var now=new Date().toISOString(); var text=(ta.value||"").trim(); var patch={updated:now};
+      if(text) patch.note=text; if(done){ patch.state="done"; patch.done_at=now; }
+      if(!done && !text){ m.className="msg err"; m.textContent="Type a note first."; return; }
+      write(state.db.doc("strips/"+s.id), patch, m, b, s.id, done?"done":"note").then(function(ok){ if(ok) delete state.drafts[s.id]; }); }
+    f.addEventListener("submit",function(ev){ ev.preventDefault(); go(true); });
+    b2.addEventListener("click",function(){ go(false); });
+    return f;
+  }
+  function noteForm(s){
+    var d=document.createElement("details"); var sm=document.createElement("summary"); sm.className="note"; sm.textContent=s.note?"Change your note":"Add a note for Claude"; d.appendChild(sm);
+    var f=el("form","ans"); var ta=document.createElement("textarea"); ta.id="txt-"+s.id; ta.maxLength=4000; ta.value=(state.drafts[s.id]&&state.drafts[s.id].text)||s.note||"";
+    ta.addEventListener("input",function(){ (state.drafts[s.id]=state.drafts[s.id]||{}).text=ta.value; });
+    if (state.drafts[s.id] && state.drafts[s.id].open) d.open=true;
+    d.addEventListener("toggle",function(){ (state.drafts[s.id]=state.drafts[s.id]||{}).open=d.open; });
+    var row=el("div","row"); var b=el("button","act quiet","Save note"); b.type="submit"; var m=el("span","msg"); row.appendChild(b); row.appendChild(m);
+    f.appendChild(ta); f.appendChild(row);
+    f.addEventListener("submit",function(ev){ ev.preventDefault(); var now=new Date().toISOString();
+      write(state.db.doc("strips/"+s.id), {note:(ta.value||"").trim(), note_at:now, updated:now}, m, b, s.id, "note").then(function(ok){ if(ok) delete state.drafts[s.id]; }); });
+    d.appendChild(f); return d;
+  }
+
+  function renderLog(rack, q){
+    if(!state.logLoaded){ rack.appendChild(el("div","empty","Loading the log…")); return; }
+    var rows = state.log.filter(function(e){ if(!q) return true; return ((e.strip||"")+" "+(e.kind||"")+" "+(e.text||"")+" "+(e.detail||"")).toLowerCase().indexOf(q)>=0; });
+    if(!rows.length){ rack.appendChild(el("div","empty", q?"No log entry matches that filter.":"Nothing logged yet.")); return; }
+    var box=el("div","log");
+    rows.forEach(function(e){
+      var r=el("div","logrow"); r.appendChild(el("span","t",fmt(e.at))); r.appendChild(el("span","sid",e.strip||"")); r.appendChild(el("span","lk",e.kind||""));
+      var tx=el("div","tx",e.text||"");
+      if (e.detail){ var d=document.createElement("details"); var sm=document.createElement("summary"); sm.textContent="full report"; d.appendChild(sm); d.appendChild(el("pre",null,e.detail)); tx.appendChild(d); }
+      r.appendChild(tx); box.appendChild(r); });
+    rack.appendChild(box);
+  }
+  function loadArchive(){
+    if(!state.db || state.archive || state.archiveLoading) return;
+    state.archiveLoading=true;
+    state.db.collection("archive").limit(1000).get().then(function(snap){
+      var out=[]; snap.docs.forEach(function(d){ var v=d.data(); if(v){ var o={}; Object.keys(v).forEach(function(k){o[k]=v[k];}); if(!o.id) o.id=d.id; out.push(o); } });
+      state.archive=out; state.archiveLoading=false; render();
+    }).catch(function(){ state.archive=[]; state.archiveLoading=false; render(); });
+  }
+
+  // ---- Status line: meta/board.running [{what, strip?, model?, pr?, started}], meta/board.heartbeat (iso, each check).
+  function safeUrl(u){ return (typeof u==="string" && u.indexOf("https://")===0) ? u : null; }
+  function renderStatus(m, all){
+    var box=$("status"); box.textContent="";
+    if(!state.loaded || !state.meta){ box.hidden=true; return; }
+    box.hidden=false;
+    var running = Array.isArray(m.running) ? m.running.filter(function(r){return r && r.what;}) : [];
+    var beat = m.heartbeat || m.updated;
+    var quietMs = beat ? Date.now()-new Date(beat).getTime() : Infinity;
+    var queued = all.filter(function(s){ return s.kind==="work" && s.state==="queued"; }).length;
+    var hd=el("div","hd");
+    var lead=el("span"); var dot=el("span","dot"+(running.length?" on":(quietMs>36e5?" off":"")));
+    lead.appendChild(dot); var b=el("b",null, running.length ? ("Running: "+running.length+(running.length===1?" agent":" agents")) : "Nothing running");
+    lead.appendChild(b); hd.appendChild(lead);
+    if(beat) hd.appendChild(el("span",null,"session last checked in "+(age(beat)||"just now")+" ago"));
+    hd.appendChild(el("span",null, queued+" queued"));
+    box.appendChild(hd);
+    if(!running.length && queued && quietMs>36e5){
+      box.appendChild(el("div","stall","Stalled? Nothing is running, "+queued+" work strip"+(queued===1?" is":"s are")+" queued, and the session has not checked in for "+age(beat)+". Tell Claude in chat to pick the work back up."));
+    }
+    running.forEach(function(r){
+      var row=el("div","run");
+      row.appendChild(el("span","w", r.strip||"·"));
+      var t=el("span"); t.appendChild(document.createTextNode(r.what+(r.model?" · "+r.model:"")));
+      var u=safeUrl(r.pr); if(u){ t.appendChild(document.createTextNode(" · ")); var a=el("a",null,u.replace(/^https:\/\/github\.com\/[^/]+\//,"").replace("/pull/","#")); a.href=u; a.target="_blank"; a.rel="noopener"; t.appendChild(a); }
+      row.appendChild(t);
+      row.appendChild(el("span","a", r.started ? ("for "+(age(r.started)||"<1m")) : ""));
+      box.appendChild(row);
+    });
+  }
+
+  // ---- Progress: collection `plan` (one doc per series: {id,title,order,spec_url?,packages:[{id,title,state,wave?,pr?,strip?,note?}]}),
+  // doc `meta/waves` ({waves:[{id,title,gate,packages:[ids],state?}]}). Package state classes below.
+  var PK = {done:["done","live","verified","closed","complete"], built:["merged","released","built"],
+            active:["running","review","building","in-progress","verifying","fix-open"], blocked:["blocked"],
+            later:["later","deferred","trigger","on-trigger","dropped","parked","superseded","withdrawn"]};
+  function pkClass(st){ st=String(st||"").toLowerCase(); for(var k in PK){ if(PK[k].indexOf(st)>=0) return k; } return "todo"; }
+  function tally(pkgs){ var t={done:0,built:0,active:0,blocked:0,todo:0,later:0}; pkgs.forEach(function(p){ t[pkClass(p.state)]++; }); t.total=t.done+t.built+t.active+t.blocked+t.todo; return t; }
+  function pct(t){ return t.total ? Math.round(100*(t.done+0.5*t.built)/t.total) : 0; }
+  function bar(t){ var b=el("div","bar"); b.setAttribute("role","img");
+    b.setAttribute("aria-label", t.done+" done, "+t.built+" merged, "+t.active+" in progress, "+t.blocked+" blocked, "+t.todo+" not started");
+    ["done","built","active","blocked","todo"].forEach(function(k){ if(!t[k]) return; var s=el("span",k); s.style.width=(100*t[k]/t.total)+"%"; s.title=t[k]+" "+k; b.appendChild(s); }); return b; }
+  function chip(p){ var c=el("span","pk "+pkClass(p.state), p.id); c.title=(p.title||"")+" · "+(p.state||"not started"); return c; }
+  function renderProgress(){
+    var sec=$("prog-sec"), g=$("pgrid"), wv=$("waves");
+    var ae=document.activeElement; var focusKey = (ae && ae.getAttribute && sec.contains(ae)) ? ae.getAttribute("data-fk") : null;
+    g.textContent=""; wv.textContent="";
+    if(!state.plan.length){ sec.hidden=true; return; }
+    sec.hidden=false;
+    var byId={};
+    state.plan.slice().sort(function(a,b){ return (a.order||99)-(b.order||99) || String(a.id).localeCompare(String(b.id)); }).forEach(function(s){
+      var pkgs=Array.isArray(s.packages)?s.packages:[]; pkgs.forEach(function(p){ if(p&&p.id) byId[p.id]=p; });
+      var t=tally(pkgs), open=!!state.openSeries[s.id];
+      var card=el("div","scard"+(open?" open":""));
+      var tog=el("button","stog"); tog.type="button"; tog.setAttribute("aria-expanded",String(open)); tog.setAttribute("data-fk","s:"+s.id);
+      tog.addEventListener("click",function(){ state.openSeries[s.id]=!open; render(); });
+      var top=el("div","top"); var nm=el("span","nm"); nm.appendChild(el("span","sid",s.id)); nm.appendChild(document.createTextNode(s.title||""));
+      top.appendChild(nm); top.appendChild(el("span","pc",pct(t)+"%")); tog.appendChild(top);
+      tog.appendChild(bar(t));
+      var bits=[t.done+" done"]; if(t.built) bits.push(t.built+" merged"); if(t.active) bits.push(t.active+" in progress"); if(t.blocked) bits.push(t.blocked+" blocked"); if(t.todo) bits.push(t.todo+" to go"); if(t.later) bits.push(t.later+" later");
+      tog.appendChild(el("div","smeta", bits.join(" · ")+" · of "+t.total));
+      card.appendChild(tog);
+      if(!open){ var ch=el("div","chips"); pkgs.forEach(function(p){ ch.appendChild(chip(p)); }); card.appendChild(ch); }
+      else {
+        var list=el("div","pklist");
+        pkgs.forEach(function(p){ var r=el("div","pkrow"); r.appendChild(chip(p));
+          var tt=el("span"); tt.appendChild(document.createTextNode(p.title||"")); if(p.note){ tt.appendChild(el("span","smeta"," · "+p.note)); }
+          var u=safeUrl(p.pr); if(u){ tt.appendChild(document.createTextNode(" ")); var a=el("a",null,"PR"); a.href=u; a.target="_blank"; a.rel="noopener"; a.setAttribute("data-fk","pr:"+p.id); tt.appendChild(a); }
+          r.appendChild(tt); r.appendChild(el("span","s",(p.wave?p.wave+" · ":"")+(p.state||"not started")+(p.strip?" · "+p.strip:""))); list.appendChild(r); });
+        card.appendChild(list);
+        var su=safeUrl(s.spec_url); if(su){ var a=el("a",null,"Open the spec section"); a.href=su; a.target="_blank"; a.rel="noopener"; a.setAttribute("data-fk","spec:"+s.id); card.appendChild(a); }
+      }
+      g.appendChild(card);
+    });
+    var waves=(state.waves && Array.isArray(state.waves.waves)) ? state.waves.waves : [];
+    var curSet=false;
+    waves.forEach(function(w){
+      var pk=(w.packages||[]).map(function(id){ return byId[id] || {id:id, state:""}; });
+      var t=tally(pk), p=pct(t), fin = w.state==="done" || (t.total && t.done===t.total);
+      var cur = !fin && !curSet && (t.active || t.built || t.done); if(cur) curSet=true;
+      var row=el("div","wave"+(fin?" fin":cur?" cur":""));
+      var wn=el("div","wn",w.id); wn.appendChild(el("small",null,(w.title||"")+(fin?" · done":cur?" · in progress":t.done||t.active?" · in progress":" · not started")));
+      row.appendChild(wn);
+      var wb=el("div","wb"); wb.appendChild(bar(t)); var ch=el("div","chips"); pk.forEach(function(x){ ch.appendChild(chip(x)); }); wb.appendChild(ch); row.appendChild(wb);
+      row.appendChild(el("div","pc",p+"%"));
+      if(w.gate){ var d=el("details"); d.open=!!state.openGates[w.id];
+        d.addEventListener("toggle",function(){ state.openGates[w.id]=d.open; });
+        var sm=el("summary",null,"Gate"); sm.setAttribute("data-fk","g:"+w.id); d.appendChild(sm); d.appendChild(el("div",null,w.gate)); row.appendChild(d); }
+      wv.appendChild(row);
+    });
+    if(focusKey){ var all2=sec.querySelectorAll("[data-fk]"); for(var fi=0;fi<all2.length;fi++){ if(all2[fi].getAttribute("data-fk")===focusKey){ all2[fi].focus({preventScroll:true}); break; } } }
+  }
+
+  function render(){
+    var all =Object.keys(state.strips).map(function(k){return state.strips[k];});
+    var m = state.meta || {};
+    $("program").textContent = m.program || "Program";
+    $("focus").textContent = state.loaded ? (m.focus || (all.length ? "" : "No strips yet. Claude adds them as work starts; you can add one below.")) : "Loading the board…";
+    $("stamp").textContent = (m.updated ? ("Claude last wrote "+fmt(m.updated)+(m.session?" · session "+m.session:"")) : "")+(state.stripsAt ? (m.updated?" · ":"")+"strips synced "+fmt(state.stripsAt) : "");
+    var need = all.filter(needsYou).sort(byNeed);
+    var counts=$("counts"); counts.textContent="";
+    function c(label,n,cls){ var e=el("span","count"+(cls&&n?" "+cls:"")); e.appendChild(el("b",null,String(n))); e.appendChild(document.createTextNode(" "+label)); counts.appendChild(e); }
+    c("need you", need.length, "hot");
+    var broken = all.filter(function(s){ return warnable(s) && protocolProblems(s).length; }).length;
+    if (broken) c("break protocol", broken, "stale");
+    if (need.length){ var oldest=need.map(needSince).filter(Boolean).sort()[0]; var a=age(oldest);
+      if (a){ var stale = Date.now()-new Date(oldest).getTime() > 864e5; c("oldest waiting "+a, 1, stale?"stale":"hot"); counts.lastChild.firstChild.textContent="⏱"; } }
+    TABS.forEach(function(t){ if(t.special||t.id==="closed"||t.id==="decided") return; c(t.label.toLowerCase(), all.filter(t.test).length, null); });
+    renderStatus(m, all);
+    renderProgress();
+    var nb=$("need"); nb.textContent="";
+    if(!need.length) nb.appendChild(el("div","empty", state.loaded ? "Nothing needs you right now." : "Loading…"));
+    need.forEach(function(s){ nb.appendChild(strip(s,true)); });
+
+    var tabs=$("tabs"); tabs.textContent="";
+    TABS.forEach(function(t){
+      var n = t.id==="log" ? state.log.length : t.id==="archive" ? (state.archive?state.archive.length:"") : all.filter(t.test).length;
+      var b=el("button","tab", t.label+(n===""?"":" "+n)); b.type="button"; b.setAttribute("role","tab");
+      b.setAttribute("aria-selected", String(state.tab===t.id));
+      b.addEventListener("click",function(){ state.tab=t.id; try{localStorage.setItem("sb-tab",t.id);}catch(e){} render(); }); tabs.appendChild(b); });
+    var tab = TABS.filter(function(t){return t.id===state.tab;})[0] || TABS[0];
+    var q = state.q.trim().toLowerCase();
+    var rack=$("rack"); rack.textContent="";
+    if (tab.id==="log"){ renderLog(rack, q); return; }
+    var pool = all;
+    if (tab.id==="archive"){ loadArchive(); if(!state.archive){ rack.appendChild(el("div","empty","Loading the archive…")); return; } pool=state.archive; }
+    var test = tab.id==="archive" ? function(){return true;} : tab.test;
+    var rows = pool.filter(test).filter(function(s){ if(!q) return true;
+      return ((s.id||"")+" "+(s.title||"")+" "+(s.now||"")+" "+(s.body||"")+" "+(s.spec||"")).toLowerCase().indexOf(q)>=0; });
+    rows.sort(tab.id==="change"||tab.id==="decided"||tab.id==="closed"||tab.id==="archive" ? newest : byPrio);
+    if(!rows.length) rack.appendChild(el("div","empty", state.loaded ? (q?"No strip here matches that filter.":"Nothing in "+tab.label.toLowerCase()+".") : "Loading…"));
+    if (tab.id==="issue" && rows.length){
+      ISSUE_GROUPS.forEach(function(g,i){
+        var grp = rows.filter(function(s){ return issueGroup(s)===i; }).sort(bySev);
+        if(!grp.length) return;
+        var h = el("h3","group", g.label+" "); h.appendChild(el("span","n",String(grp.length))); rack.appendChild(h);
+        grp.forEach(function(s){ rack.appendChild(strip(s,false)); });
+      });
+    } else rows.forEach(function(s){ rack.appendChild(strip(s,false)); });
+  }
+
+  $("q").addEventListener("input",function(e){ state.q=e.target.value; render(); });
+
+  $("newform").addEventListener("submit",function(ev){ ev.preventDefault();
+    var m=$("new-msg"), b=$("new-go"); var title=$("new-title").value.trim();
+    if(!title){ m.className="msg err"; m.textContent="Give it a one-line title."; return; }
+    if(!state.db){ m.className="msg err"; m.textContent="The board's store is not available in this view. Tell Claude in chat."; return; }
+    var max=0; Object.keys(state.strips).forEach(function(k){ var s=state.strips[k]; if(s.kind==="owner") max=Math.max(max,num(s)); });
+    (state.archive||[]).forEach(function(s){ if(s.kind==="owner") max=Math.max(max,num(s)); });
+    var id="O-"+(max+1); var now=new Date().toISOString();
+    b.disabled=true; m.className="msg"; m.textContent="Saving…";
+    state.db.doc("strips/"+id).set({id:id,kind:"owner",sub:$("new-kind").value,title:title,body:$("new-body").value.trim(),state:"open",p:1,created:now,updated:now,by:"owner"})
+      .then(function(){ event(id,"new-strip"); m.textContent="Added as "+id+"."; $("new-title").value=""; $("new-body").value=""; b.disabled=false; state.tab="owner"; render(); })
+      .catch(function(e){ m.className="msg err"; m.textContent="Not saved ("+((e&&e.code)||"error")+"). Tell Claude in chat."; b.disabled=false; });
+  });
+
+  render();
+  setInterval(function(){ render(); }, 60000);  // keeps the "waiting" ages current
+  var slow = setTimeout(function(){ if(!state.loaded){ var bn=$("banner"); bn.hidden=false; bn.textContent="The board's data has not arrived yet. It may be unreachable from this view; anything shown may be out of date."; } }, 10000);
+  function settled(){ state.loaded=true; clearTimeout(slow); $("banner").hidden=true; }
+
+  var use = (window.claude && window.claude.use) ? window.claude.use("db") : Promise.resolve(null);
+  use.then(function(db){
+    if(!db){ state.loaded=true; clearTimeout(slow); var bn=$("banner"); bn.hidden=false; bn.textContent="This view cannot reach the board's store (signed out, or opened outside Claude). Ask Claude for the current state in chat."; render(); return; }
+    state.db=db;
+    // The strips listener can go quiet in a tab left open for hours without calling its error handler, so a strip
+    // written meanwhile never shows (Y-36, 2026-12-11). Re-subscribe when the tab comes back after a minute or more
+    // hidden, and every 15 minutes while it is visible; the stamp shows when the server last confirmed the strips.
+    var unsubStrips=null;
+    function subscribeStrips(){
+      if(typeof unsubStrips==="function"){ try{ unsubStrips(); }catch(e){} }
+      unsubStrips = db.collection("strips").limit(1000).onSnapshot(function(snap){
+        var next={}; snap.docs.forEach(function(d){ var v=d.data(); if(v){ var o={}; Object.keys(v).forEach(function(k){o[k]=v[k];}); if(!o.id) o.id=d.id; next[d.id]=o; } });
+        state.strips=next; if(!snap.metadata || !snap.metadata.fromCache){ state.stripsAt=new Date().toISOString(); settled(); } else state.loaded=true; render();
+      }, function(e){ state.loaded=true; clearTimeout(slow); var bn=$("banner"); bn.hidden=false; bn.textContent="The board stopped updating ("+((e&&e.code)||"error")+"). Reload the page to reconnect."; render(); });
+    }
+    subscribeStrips();
+    var hiddenAt=document.hidden ? Date.now() : 0;
+    document.addEventListener("visibilitychange", function(){
+      if(document.hidden){ hiddenAt=Date.now(); return; }
+      if(hiddenAt && Date.now()-hiddenAt>60000) subscribeStrips();
+      hiddenAt=0;
+    });
+    setInterval(function(){ if(!document.hidden) subscribeStrips(); }, 15*60*1000);
+    db.doc("meta/board").onSnapshot(function(d){ state.meta = d.exists ? d.data() : null; render(); }, function(){});
+    db.doc("meta/waves").onSnapshot(function(d){ state.waves = d.exists ? d.data() : null; render(); }, function(){});
+    db.collection("plan").limit(100).onSnapshot(function(snap){
+      var out=[]; snap.docs.forEach(function(d){ var v=d.data(); if(v){ if(!v.id) v.id=d.id; out.push(v); } }); state.plan=out; render();
+    }, function(){});
+    db.collection("log").orderBy("at","desc").limit(300).onSnapshot(function(snap){
+      var out=[]; snap.docs.forEach(function(d){ var v=d.data(); if(v) out.push(v); }); state.log=out; state.logLoaded=true; render();
+    }, function(){ state.logLoaded=true; render(); });
+  }).catch(function(){ state.loaded=true; render(); });
+})();
+</script>
