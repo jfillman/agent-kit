@@ -99,7 +99,7 @@ textarea{min-height:2.6rem;resize:vertical}
 button.act{font:inherit;font-size:13.5px;font-weight:600;padding:6px 12px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
 button.act.quiet{background:transparent;color:var(--ink);border-color:var(--rule-solid);font-weight:500}
 button.act[disabled]{opacity:.5;cursor:default}
-button.copy{margin-top:4px;font-size:12px;padding:3px 8px}
+button.copy{justify-self:start;margin-top:4px;font-size:12px;padding:3px 8px}
 .msg{font-size:13px;color:var(--muted)} .msg.err{color:var(--bad)}
 details.how{border:1px solid var(--rule-solid);background:var(--panel);padding:8px 12px}
 details.how summary{cursor:pointer;font-weight:600}
@@ -107,19 +107,9 @@ details.how ol{margin:8px 0 4px;padding-left:1.3em;max-width:46rem} details.how 
 details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);padding:.05em .3em}
 .newstrip{border:1px solid var(--rule-solid);background:var(--panel);padding:10px 12px;display:grid;gap:8px}
 .grid2{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:8px}
-/* running log */
-.log{display:grid;border:1px solid var(--rule-solid);background:var(--panel)}
-.logrow{display:grid;grid-template-columns:7.6rem 4.6rem 6.4rem minmax(0,1fr);gap:8px;padding:6px 10px;border-top:1px solid var(--rule);font-size:13.5px;align-items:start}
-.logrow:first-child{border-top:0}
-.logrow .t,.logrow .sid,.logrow .lk{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding-top:2px}
-.logrow .sid{color:var(--ink);font-weight:600}
-.logrow .tx{overflow-wrap:anywhere;white-space:pre-wrap}
-.logrow details summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
-.logrow pre{margin:4px 0 0;font-family:var(--mono);font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media (max-width:640px){
   .strip{grid-template-columns:4.2rem minmax(0,1fr)} .st{grid-column:1 / -1;border-left:0;border-top:1px solid var(--rule);justify-items:start;display:flex;flex-wrap:wrap}
   .grid2{grid-template-columns:1fr}
-  .logrow{grid-template-columns:1fr} .logrow .t{order:0}
 }
 [hidden]{display:none!important}
 .stog{all:unset;display:grid;gap:7px;cursor:pointer}
@@ -154,6 +144,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
 .legend .done{background:var(--good)} .legend .built{background:color-mix(in srgb,var(--good) 55%,transparent)} .legend .active{background:var(--link)} .legend .wait{background:var(--accent)} .legend .blocked{background:var(--bad)} .legend .todo{background:var(--bg2)}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:10px}
 .rcard .chips{display:flex;flex-wrap:wrap;gap:5px}
+.rcard{grid-template-columns:minmax(0,1fr)} .rcard .chip{white-space:normal;overflow-wrap:anywhere;min-width:0}
 .meter{display:grid;gap:4px}
 .meter .ml{display:flex;justify-content:space-between;gap:8px;font-size:13px;align-items:baseline}
 .meter .ml b{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
@@ -188,6 +179,37 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
 .brow .bn{font-size:13px;color:var(--muted);grid-column:1 / -1;overflow-wrap:anywhere}
 .brow .bc{font-family:var(--mono);font-size:11.5px;color:var(--muted);white-space:nowrap}
 @media (max-width:640px){ .brow{grid-template-columns:minmax(0,1fr) auto} .brow .bc{grid-column:1 / -1} }
+/* feed: the running log, always in view. Beside the board on a wide screen, under "Needs you" on a narrow one. */
+.feed{align-content:start}
+.fbars{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:34px;border-bottom:1px solid var(--rule-solid)}
+.fbars span{display:flex;flex-direction:column-reverse;min-height:1px}
+.fbars i{display:block}
+.fcap{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.fkeys{display:flex;flex-wrap:wrap;gap:5px}
+.fkey{font:inherit;font-size:12.5px;padding:3px 9px;border:1px solid var(--rule-solid);background:var(--panel);color:var(--muted);cursor:pointer}
+.fkey[aria-pressed="true"]{border-color:var(--ink);color:var(--ink);font-weight:600}
+.fkey i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+.fday{font-size:12.5px;font-weight:600;color:var(--muted);margin:12px 0 2px;padding:3px 0;background:var(--bg)}
+.fitem{display:grid;grid-template-columns:14px minmax(0,1fr);gap:0 9px;position:relative;padding:5px 0 9px}
+.fitem::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:var(--rule-solid)}
+.fitem .fd{width:14px;height:14px;border-radius:50%;border:3px solid var(--bg);box-sizing:border-box;margin-top:3px;position:relative}
+.fitem .fh{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;font-size:12px;color:var(--muted)}
+.fitem .fh button{all:unset;cursor:pointer;font-family:var(--mono);font-weight:600;color:var(--link)} .fitem .fh button:focus-visible{outline:2px solid var(--link);outline-offset:2px}
+.fitem .fx{font-size:14px;line-height:1.42;overflow-wrap:anywhere}
+.fitem.you .fx{font-weight:600}
+.fitem details summary{cursor:pointer;font-size:12.5px;color:var(--muted)}
+.fitem .fdet{font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:2px solid var(--rule-solid);padding-left:9px;margin-top:4px}
+.fitem a{color:var(--link)}
+.fnew{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--accent);margin:4px 0}
+.fnew::before,.fnew::after{content:"";flex:1;height:1px;background:var(--accent)}
+.t-good{background:var(--good)} .t-sky{background:var(--link)} .t-amber{background:var(--accent)} .t-bad{background:var(--bad)} .t-you{background:var(--ink)} .t-plain{background:var(--faint)}
+.strip.flash{outline:3px solid var(--link);outline-offset:2px}
+@media (min-width:1180px){
+  body{--side:max(16px,calc((100vw - 90rem)/2));padding-left:var(--side);padding-right:calc(var(--side) + 27rem)}
+  .feed{position:fixed;top:24px;bottom:16px;right:var(--side);width:25rem;grid-template-rows:auto auto auto auto minmax(0,1fr);border-left:1px solid var(--rule-solid);padding-left:18px}
+  .feed .flist{overflow-y:auto;overscroll-behavior:contain;padding-right:6px} .fday{position:sticky;top:0;z-index:1}
+}
+/* feed end */
 </style>
 
 <div class="wrap">
@@ -204,6 +226,14 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   <section aria-labelledby="h-need">
     <div class="sec-head"><h2 id="h-need">Needs you</h2><span class="sub">Every question, decision and step from the architect that only you can take. Nothing else on this page needs you.</span></div>
     <div id="need"></div>
+  </section>
+
+  <section class="feed" aria-labelledby="h-feed">
+    <div class="sec-head"><h2 id="h-feed">Latest</h2><span class="sub" id="feed-sub">What happened, newest first.</span></div>
+    <div><div class="fbars" id="feed-bars" role="img"></div><div class="fcap"><span>24 hours ago</span><span>now</span></div></div>
+    <div class="fkeys" id="feed-keys"></div>
+    <input class="search" id="feed-q" type="text" placeholder="Find in the log" aria-label="Find in the log">
+    <div class="flist" id="feed-list" tabindex="0" aria-label="Log entries"></div>
   </section>
 
   <section aria-labelledby="h-prog">
@@ -263,7 +293,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
       <li><strong>A spec is built only after you approve it.</strong> An <code>S</code> strip shows where each spec stands: draft, awaiting approval, approved, in progress, done.</li>
       <li><strong>The architect reads your changes, not the whole board.</strong> Every answer, note, Done and new strip you make here is recorded as an event. The architect reads the events since its last session, so nothing you write is missed and nothing else is re-read.</li>
       <li><strong>The architect works in sessions.</strong> It is not always running. The status line shows when it last checked in; what you add waits until its next session.</li>
-      <li><strong>Strips are closed, never deleted.</strong> Answered asks stay under Decided. Finished work moves to Closed, and later to the Archive tab.</li>
+      <li><strong>Strips are closed, never deleted.</strong> Answered asks stay under Decided. Finished work moves to Closed, and a week later to the Archive tab.</li>
     </ol>
   </details>
 </div>
@@ -370,13 +400,12 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     {id:"change", label:"Shipped",      test:function(s){return s.kind==="change";}},
     {id:"decided",label:"Decided",      test:function(s){return s.kind==="ask" && s.state!=="open";}},
     {id:"closed", label:"Closed",       test:function(s){return (s.kind==="yours"||s.kind==="work"||s.kind==="risk"||s.kind==="advice"||s.kind==="spec"||s.kind==="mgr") && closed(s);}},
-    {id:"log",    label:"Log",          special:true},
     {id:"archive",label:"Archive",      special:true}
   ];
   var CHIP = {open:"amber", queued:"", running:"sky", review:"sky", blocked:"bad", done:"good", merged:"sky", live:"good", verified:"good",
               answered:"good", withdrawn:"", closed:"", escalated:"amber", accepted:"good", declined:"", parked:"",
               draft:"", "awaiting-approval":"amber", approved:"good", "in-progress":"sky", superseded:""};
-  var state = {strips:{}, meta:null, tab:"work", q:"", db:null, loaded:false, drafts:{}, log:[], logLoaded:false, archive:null, archiveLoading:false, boards:null, repos:[], plan:[], waves:null, openSeries:{}, openGates:{}};
+  var state = {strips:{}, meta:null, tab:"work", q:"", db:null, loaded:false, drafts:{}, log:[], logLoaded:false, events:[], archive:null, archiveLoading:false, boards:null, repos:[], plan:[], waves:null, openSeries:{}, openGates:{}};
   try { var t = localStorage.getItem("ab-tab"); if (t) state.tab = t; } catch(e){}
 
   function $(id){ return document.getElementById(id); }
@@ -402,13 +431,6 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
       var a=el("a",null,l.label||l.url); a.href=l.url; a.target="_blank"; a.rel="noopener"; box.appendChild(a); });
     if (s.updated) box.appendChild(el("span",null,"updated "+fmt(s.updated)));
     return box;
-  }
-
-  // Record every owner write as an event, so Claude reads only what the owner changed.
-  function event(stripId, what){
-    if(!state.db) return Promise.resolve();
-    var now=new Date().toISOString(); var id=now.replace(/[^0-9]/g,"").slice(0,17)+"-"+Math.random().toString(36).slice(2,7);
-    return state.db.doc("events/"+id).set({at:now, strip:stripId, what:what, by:"owner"}).catch(function(){});
   }
 
   // Copy a needs.cmd. The clipboard API can be refused inside a sandboxed frame, so fall back to selecting the text.
@@ -438,8 +460,8 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     function go(done){ var now=new Date().toISOString(); var text=(ta.value||"").trim();
       if(!done && !text){ m.className="msg err"; m.textContent="Type a note first."; return; }
       var patch={updated:now}; var nn={}; Object.keys(n).forEach(function(k){nn[k]=n[k];});
-      if(done){ nn.done_at=now; nn.done_by="owner"; } if(text){ nn.owner_note=text; } patch.needs=nn;
-      write(state.db.doc("strips/"+s.id), patch, m, b, s.id, done?"needs-done":"needs-note").then(function(ok){ if(ok) delete state.drafts[key]; }); }
+      if(done){ nn.done_at=now; nn.done_by="owner"; if(s.kind==="yours"){ patch.state="done"; patch.done_at=now; } } if(text){ nn.owner_note=text; } patch.needs=nn;
+      write(state.db.doc("strips/"+s.id), patch, m, b, s.id, done?(s.kind==="yours"?"done":"needs-done"):"needs-note").then(function(ok){ if(ok) delete state.drafts[key]; }); }
     f.addEventListener("submit",function(ev){ ev.preventDefault(); go(true); });
     b2.addEventListener("click",function(){ go(false); });
     box.appendChild(f); return box;
@@ -447,7 +469,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
 
   function strip(s, need){
     var k = KINDS[s.kind] || {name:s.kind||"?"};
-    var root = el("article","strip"+(need?" need":"")); root.setAttribute("aria-label", s.id+" "+(s.title||""));
+    var root = el("article","strip"+(need?" need":"")); root.setAttribute("aria-label", s.id+" "+(s.title||"")); root.id="strip-"+s.id;
     var cs = el("div","cs", s.id); cs.appendChild(el("small",null,k.name)); root.appendChild(cs);
     var what = el("div","what");
     what.appendChild(el("div","title", s.title||"(no title)"));
@@ -490,7 +512,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     if (hasTop && detail.children.length>1) what.appendChild(detail);
     what.appendChild(links(s));
     if (need && s.kind==="ask" && s.state==="open") what.appendChild(askForm(s));
-    else if (need && s.kind==="yours" && s.state==="open") what.appendChild(doneForm(s));
+    else if (need && s.kind==="yours" && s.state==="open" && !needsOpen(s)) what.appendChild(doneForm(s));
     else if (!need) what.appendChild(noteForm(s));
     root.appendChild(what);
     var st = el("div","st");
@@ -504,7 +526,9 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   function write(ref, patch, msg, btn, stripId, what){
     if(!state.db){ msg.textContent="The board's store is not available in this view."; msg.className="msg err"; return Promise.resolve(false); }
     if(btn) btn.disabled=true; msg.className="msg"; msg.textContent="Saving…";
-    return ref.update(patch).then(function(){ msg.textContent="Saved."; if(btn) btn.disabled=false; return event(stripId, what).then(function(){ return true; }); })
+    patch.owner_at=new Date().toISOString();
+    return ref.update(patch).then(function(){ msg.textContent="Saved."; if(btn) btn.disabled=false;
+      return event(stripId, what).then(function(told){ if(!told) msg.textContent="Saved. The session was not woken; it finds this at its next check."; return true; }); })
       .catch(function(e){ msg.className="msg err"; msg.textContent="Not saved ("+((e&&e.code)||"error")+"). Try again, or answer in a session."; if(btn) btn.disabled=false; return false; });
   }
 
@@ -561,18 +585,6 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     d.appendChild(f); return d;
   }
 
-  function renderLog(rack, q){
-    if(!state.logLoaded){ rack.appendChild(el("div","empty","Loading the log…")); return; }
-    var rows = state.log.filter(function(e){ if(!q) return true; return ((e.strip||"")+" "+(e.kind||"")+" "+(e.text||"")+" "+(e.detail||"")).toLowerCase().indexOf(q)>=0; });
-    if(!rows.length){ rack.appendChild(el("div","empty", q?"No log entry matches that filter.":"Nothing logged yet.")); return; }
-    var box=el("div","log");
-    rows.forEach(function(e){
-      var r=el("div","logrow"); r.appendChild(el("span","t",fmt(e.at))); r.appendChild(el("span","sid",e.strip||"")); r.appendChild(el("span","lk",e.kind||""));
-      var tx=el("div","tx",e.text||"");
-      if (e.detail){ var d=document.createElement("details"); var sm=document.createElement("summary"); sm.textContent="full report"; d.appendChild(sm); d.appendChild(el("pre",null,e.detail)); tx.appendChild(d); }
-      r.appendChild(tx); box.appendChild(r); });
-    rack.appendChild(box);
-  }
   function loadArchive(){
     if(!state.db || state.archive || state.archiveLoading) return;
     state.archiveLoading=true;
@@ -736,7 +748,134 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     box.appendChild(wrap);
   }
 
+  // Feed (the running log plus the owner's own steps and messages between sessions). This block is the same in both board pages (CI checks that).
+  var TONES = [
+    {id:"good",  label:"Shipped",  kinds:["shipped","merged","released","done","live"]},
+    {id:"sky",   label:"Results",  kinds:["result","evidence","review","handback","handover","verified"]},
+    {id:"amber", label:"Findings", kinds:["finding","decision","question"]},
+    {id:"bad",   label:"Problems", kinds:["problem","incident","blocked","failure","failed"]},
+    {id:"you",   label:"You",      kinds:[]},
+    {id:"plain", label:"Progress", kinds:[]}
+  ];
+  var OWNER_DID = {answer:"You answered", done:"You marked done", "needs-done":"You did", note:"You left a note on", "needs-note":"You left a note on", "new-strip":"You added"};
+  var feed = {tone:"", q:"", shown:0, open:{}, last:"", seen:"", sig:""};
+  try { feed.seen = localStorage.getItem("feed-seen")||""; } catch(e){}
+  function feedTone(kind){ var k=String(kind||"").toLowerCase(); for(var i=0;i<TONES.length;i++){ if(TONES[i].kinds.indexOf(k)>=0) return TONES[i].id; } return "plain"; }
+  function feedItems(){
+    var out=[], owner={};
+    (state.log||[]).forEach(function(e){ if(e && e.at) out.push({key:"l"+(e._id||e.at+e.text), at:e.at, strip:e.strip, by:e.by, kind:e.kind||"progress", tone:feedTone(e.kind), text:String(e.text||""), detail:e.detail, links:e.links}); });
+    (state.events||[]).forEach(function(e){
+      if(!e || !e.at) return;
+      var s=state.strips[e.strip]||{};
+      if(e.by==="owner"){
+        // One press can write two events (needs-done, then done): keep one per strip and minute.
+        var k=e.strip+String(e.at).slice(0,16); if(owner[k]) return; owner[k]=1;
+        var opt=e.what==="answer" && s.answer ? (s.options||[]).filter(function(o){ return o && o.key===s.answer.choice; })[0] : null;
+        out.push({key:"e"+(e._id||e.at), at:e.at, strip:e.strip, kind:"you", tone:"you", text:(OWNER_DID[e.what]||"You changed")+" "+e.strip+(s.title?": "+s.title:"")+(opt?" → "+opt.label:"")});
+      } else if(e.note) out.push({key:"e"+(e._id||e.at), at:e.at, strip:e.strip, by:e.by, kind:e.what||"message", tone:"plain", text:String(e.note)});
+    });
+    return out.sort(function(a,b){ return (new Date(b.at)-new Date(a.at))||0; });
+  }
+  function dayName(d){ var t=new Date(), y=new Date(); y.setDate(t.getDate()-1);
+    return d.toDateString()===t.toDateString() ? "Today" : d.toDateString()===y.toDateString() ? "Yesterday" : d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"}); }
+  // Text from the store is never markup: https addresses in it become links, everything else stays text.
+  function linkified(node, text){
+    String(text).split(/(https:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:])/).forEach(function(part,i){
+      if(i%2){ var a=el("a",null,part.replace(/^https:\/\/github\.com\/[^/]+\/([^/]+)\/(?:pull|issues)\/(\d+)$/,"$1#$2")); a.href=part; a.target="_blank"; a.rel="noopener"; node.appendChild(a); }
+      else if(part) node.appendChild(document.createTextNode(part)); });
+    return node;
+  }
+  function goToStrip(id){
+    var s=state.strips[id]; if(!s) return;
+    if(!needsYou(s)){ var t=TABS.filter(function(t){ return t.test && t.test(s); })[0]; if(t){ state.tab=t.id; state.q=""; $("q").value=""; render(); } }
+    var n=document.getElementById("strip-"+id); if(!n) return;
+    n.scrollIntoView({block:"center", behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+    n.classList.add("flash"); setTimeout(function(){ n.classList.remove("flash"); }, 1800);
+  }
+  function renderFeed(force){
+    var items=feedItems(), now=Date.now(), q=feed.q.trim().toLowerCase();
+    var sig=items.length+"|"+(items[0]?items[0].key:"")+"|"+feed.tone+"|"+q+"|"+feed.shown+"|"+state.logLoaded+"|"+new Date().toDateString()+"|"+Math.floor(now/36e5)+"|"+Object.keys(state.strips).length+"|"+Object.keys(state.strips).filter(function(k){ return state.strips[k].answer; }).length;
+    if(!force && sig===feed.sig) return; feed.sig=sig;
+    // The last 24 hours, one bar an hour, stacked by tone.
+    var hours=[]; for(var h=0;h<24;h++) hours.push({});
+    var recent=0; items.forEach(function(x){ var ago=Math.floor((now-new Date(x.at).getTime())/36e5); if(ago>=0&&ago<24){ recent++; var b=hours[23-ago]; b[x.tone]=(b[x.tone]||0)+1; b.n=(b.n||0)+1; } });
+    var top=Math.max.apply(null,hours.map(function(b){return b.n||0;}).concat(4));
+    var bars=$("feed-bars"); bars.textContent=""; bars.setAttribute("aria-label",recent+" updates in the last 24 hours");
+    hours.forEach(function(b,i){ var c=el("span"); c.title=(b.n||0)+" updates, "+(i===23?"the last hour":(24-i)+" hours ago");
+      TONES.forEach(function(t){ if(b[t.id]){ var s=el("i","t-"+t.id); s.style.height=(32*b[t.id]/top)+"px"; c.appendChild(s); } }); bars.appendChild(c); });
+    var keys=$("feed-keys"); keys.textContent="";
+    [{id:"",label:"All"}].concat(TONES).forEach(function(t){
+      if(t.id && t.id!==feed.tone && !items.some(function(x){return x.tone===t.id;})) return;
+      var b=el("button","fkey"); b.type="button"; b.setAttribute("aria-pressed",String(feed.tone===t.id));
+      if(t.id) b.appendChild(el("i","t-"+t.id)); b.appendChild(document.createTextNode(t.label));
+      b.addEventListener("click",function(){ feed.tone=t.id; feed.shown=0; renderFeed(); }); keys.appendChild(b); });
+    var fresh=feed.seen ? items.filter(function(x){ return x.at>feed.seen && x.tone!=="you"; }).length : 0;
+    $("feed-sub").textContent = fresh ? fresh+" new since your last visit" : recent+" in the last 24 hours";
+    var rows=items.filter(function(x){ return (!feed.tone||x.tone===feed.tone) && (!q || ((x.strip||"")+" "+x.kind+" "+x.text+" "+(x.detail||"")).toLowerCase().indexOf(q)>=0); });
+    var wide=window.matchMedia("(min-width:1180px)").matches, step=wide?40:8, show=feed.shown||step;
+    var box=$("feed-list"), y=box.scrollTop; box.textContent="";
+    if(!rows.length) box.appendChild(el("div","empty", !state.logLoaded?"Loading the log…":items.length?"No entry matches.":"Nothing logged yet."));
+    var day="", marked=false;
+    rows.slice(0,show).forEach(function(x,i){
+      var d=new Date(x.at), dn=isNaN(d)?"":dayName(d);
+      if(fresh && !marked && i>0 && x.at<=feed.seen){ marked=true; box.appendChild(el("div","fnew","Seen before")); }
+      if(dn!==day){ day=dn; box.appendChild(el("div","fday",dn)); }
+      var r=el("div","fitem"+(x.tone==="you"?" you":"")); r.appendChild(el("span","fd t-"+x.tone));
+      var b=el("div"), hd=el("div","fh"); hd.appendChild(el("span",null,isNaN(d)?String(x.at):d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})));
+      if(x.strip){ if(state.strips[x.strip]){ var j=el("button",null,x.strip); j.type="button"; j.title="Show "+x.strip; j.addEventListener("click",function(){ goToStrip(x.strip); }); hd.appendChild(j); } else hd.appendChild(el("span",null,x.strip)); }
+      if(x.tone!=="you") hd.appendChild(el("span",null,x.kind+(x.by?" · "+x.by:""))); b.appendChild(hd);
+      // A long message reads as its first 280 characters, with the rest behind the fold.
+      var long=x.text.length>320, cut=long?x.text.slice(0,280).replace(/\s+\S*$/,"")+"…":x.text;
+      b.appendChild(linkified(el("div","fx"),cut));
+      (Array.isArray(x.links)?x.links:[]).forEach(function(l){ if(l && /^https:\/\//.test(String(l.url||""))){ var a=el("a",null,l.label||l.url); a.href=l.url; a.target="_blank"; a.rel="noopener"; a.style.marginRight="10px"; b.appendChild(a); } });
+      if(x.detail||long){ var f=document.createElement("details"); f.open=!!feed.open[x.key]; f.addEventListener("toggle",function(){ feed.open[x.key]=f.open; });
+        f.appendChild(el("summary",null,"Detail")); f.appendChild(linkified(el("div","fdet"),(long?x.text:"")+(long&&x.detail?"\n\n":"")+(x.detail||""))); b.appendChild(f); }
+      r.appendChild(b); box.appendChild(r); });
+    if(rows.length>show){ var m=el("button","act quiet","Show more ("+(rows.length-show)+")"); m.type="button"; m.addEventListener("click",function(){ feed.shown=show+(wide?40:20); renderFeed(); }); box.appendChild(m); }
+    box.scrollTop=y;
+  }
+  // "New" is judged against the previous visit; this visit is recorded when the page is left.
+  function feedVisited(){ var it=feedItems()[0]; if(it){ try{ localStorage.setItem("feed-seen", it.at); }catch(e){} } }
+  window.addEventListener("pagehide", feedVisited);
+  document.addEventListener("visibilitychange", function(){ if(document.hidden) feedVisited(); });
+  $("feed-q").addEventListener("input",function(e){ feed.q=e.target.value; feed.shown=0; renderFeed(); });
+  window.matchMedia("(min-width:1180px)").addEventListener("change",function(){ renderFeed(true); });
+
+  // An owner's write stamps the strip itself (owner_at), so the session finds it even when the event is lost. An event
+  // that could not be written is kept in this browser and sent again.
+  function unsent(list){ try{ if(list) localStorage.setItem("unsent-events",JSON.stringify(list)); return JSON.parse(localStorage.getItem("unsent-events")||"[]"); }catch(e){ return []; } }
+  function event(stripId, what){
+    if(!state.db) return Promise.resolve(false);
+    var now=new Date().toISOString(), id=now.replace(/[^0-9]/g,"").slice(0,17)+"-"+Math.random().toString(36).slice(2,7);
+    var doc={at:now, strip:stripId, what:what, by:"owner"};
+    return state.db.doc("events/"+id).set(doc).then(function(){ return true; }, function(){ unsent(unsent().concat([{id:id,doc:doc}])); return false; });
+  }
+  function resendEvents(){
+    var list=unsent(); if(!state.db||!list.length) return; unsent([]);
+    list.reduce(function(p,x){ return p.then(function(){ x.doc.at=new Date().toISOString(); return state.db.doc("events/"+x.id).set(x.doc).catch(function(){ unsent(unsent().concat([x])); }); }); }, Promise.resolve());
+  }
+
+  // Closed strips leave for the archive a week after their last change. The page does it, so it costs a session nothing.
+  var tidied=false;
+  function tidy(){
+    if(tidied||!state.db) return; tidied=true;
+    var old=Object.keys(state.strips).map(function(k){return state.strips[k];}).filter(function(s){
+      var t=isoTime(s.updated); return DONE_STATES.indexOf(s.state)>=0 && !needsOpen(s) && !isNaN(t) && Date.now()-t>7*864e5; }).slice(0,25);
+    if(!old.length) return;
+    state.db.doc("meta/tidy").acquire({holder:"tab-"+Math.random().toString(36).slice(2), ttlMs:120000}).then(function(l){
+      if(!l.acquired) return;
+      return old.reduce(function(p,s){ return p.then(function(){
+        var ref=state.db.doc("strips/"+s.id);
+        // Read again just before the move: a strip reopened or changed meanwhile stays where it is.
+        return ref.get().then(function(d){ var v=d.exists?d.data():null; if(!v||v.updated!==s.updated||v.state!==s.state) return;
+          var c={}; Object.keys(v).forEach(function(k){c[k]=v[k];}); c.archived=new Date().toISOString();
+          return state.db.doc("archive/"+s.id).set(c).then(function(){ return ref.delete(); }); }); }); }, Promise.resolve());
+    }).catch(function(){});
+  }
+  // Feed end
+
   function render(){
+    renderFeed();
     var all =Object.keys(state.strips).map(function(k){return state.strips[k];});
     var m = state.meta || {};
     $("program").textContent = m.program || "";
@@ -763,14 +902,13 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
 
     var tabs=$("tabs"); tabs.textContent="";
     TABS.forEach(function(t){
-      var n = t.id==="log" ? state.log.length : t.id==="archive" ? (state.archive?state.archive.length:"") : all.filter(t.test).length;
+      var n = t.id==="archive" ? (state.archive?state.archive.length:"") : all.filter(t.test).length;
       var b=el("button","tab", t.label+(n===""?"":" "+n)); b.type="button"; b.setAttribute("role","tab");
       b.setAttribute("aria-selected", String(state.tab===t.id));
       b.addEventListener("click",function(){ state.tab=t.id; try{localStorage.setItem("ab-tab",t.id);}catch(e){} render(); }); tabs.appendChild(b); });
     var tab = TABS.filter(function(t){return t.id===state.tab;})[0] || TABS[0];
     var q = state.q.trim().toLowerCase();
     var rack=$("rack"); rack.textContent="";
-    if (tab.id==="log"){ renderLog(rack, q); return; }
     var pool = all;
     if (tab.id==="archive"){ loadArchive(); if(!state.archive){ rack.appendChild(el("div","empty","Loading the archive…")); return; } pool=state.archive; }
     var test = tab.id==="archive" ? function(){return true;} : tab.test;
@@ -791,7 +929,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     (state.archive||[]).forEach(function(s){ if(s.kind==="owner") max=Math.max(max,num(s)); });
     var id="O-"+(max+1); var now=new Date().toISOString();
     b.disabled=true; m.className="msg"; m.textContent="Saving…";
-    state.db.doc("strips/"+id).set({id:id,kind:"owner",sub:$("new-kind").value,title:title,body:$("new-body").value.trim(),state:"open",p:1,created:now,updated:now,by:"owner"})
+    state.db.doc("strips/"+id).set({id:id,kind:"owner",sub:$("new-kind").value,title:title,body:$("new-body").value.trim(),state:"open",p:1,created:now,updated:now,owner_at:now,by:"owner"})
       .then(function(){ event(id,"new-strip"); m.textContent="Added as "+id+"."; $("new-title").value=""; $("new-body").value=""; b.disabled=false; state.tab="owner"; render(); })
       .catch(function(e){ m.className="msg err"; m.textContent="Not saved ("+((e&&e.code)||"error")+"). Tell the architect in a session."; b.disabled=false; });
   });
@@ -818,9 +956,13 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     db.collection("repos").limit(50).onSnapshot(function(snap){
       var out=[]; snap.docs.forEach(function(d){ var v=d.data(); if(v){ var o={}; Object.keys(v).forEach(function(k){o[k]=v[k];}); if(!o.id) o.id=d.id; out.push(o); } }); state.repos=out; render();
     }, function(){});
-    db.collection("log").orderBy("at","desc").limit(300).onSnapshot(function(snap){
-      var out=[]; snap.docs.forEach(function(d){ var v=d.data(); if(v) out.push(v); }); state.log=out; state.logLoaded=true; render();
-    }, function(){ state.logLoaded=true; render(); });
+    function feedOf(name, limit, set){ db.collection(name).orderBy("at","desc").limit(limit).onSnapshot(function(snap){
+      var out=[]; snap.docs.forEach(function(d){ var v=d.data(); if(v){ var o={}; Object.keys(v).forEach(function(k){o[k]=v[k];}); o._id=d.id; out.push(o); } }); set(out); renderFeed();
+    }, function(){ state.logLoaded=true; renderFeed(); }); }
+    feedOf("log", 300, function(l){ state.log=l; state.logLoaded=true; });
+    feedOf("events", 200, function(l){ state.events=l; });
+    resendEvents(); setInterval(resendEvents, 60000);
+    setTimeout(function(){ if(state.stripsAt||state.loaded) tidy(); }, 20000);
   }).catch(function(){ state.loaded=true; render(); });
 })();
 </script>

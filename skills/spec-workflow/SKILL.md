@@ -52,7 +52,7 @@ to another agent, and is cleared in the same write that closes a strip.
   the `events` collection, `get`s just the strips with new events, and stays silent when nothing changed. Keep
   strips short: `now`, `needs.action` and `next` one line each, detail in `log`. Progress goes to the `log` collection, not chat; owner waits go in a strip's
   `needs` field; a PR the owner must merge gets its own `yours` strip whose `needs.cmd` is the exact
-  `gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <sha>` (protocol, "Merge strips"); closed strips move to `archive` weekly. A v1 board (no events/log/archive) is migrated by
+  `gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <sha>` (protocol, "Merge strips"); the page archives closed strips after a week. A v1 board (no events/log/archive) is migrated by
   republishing `assets/strip-board.html` to its `url` and archiving its closed strips.
 - **Check every strip before writing it:** `python3 ~/.claude/skills/spec-workflow/assets/check_strips.py <file>` (or `-`
   for stdin), and fix what it prints.

@@ -10,6 +10,9 @@ SKILLS = pathlib.Path(__file__).resolve().parent / "skills"
 ASSETS = SKILLS / "spec-workflow" / "assets"
 PAGES = ["strip-board.html", "architect-board.html"]
 RULES = re.compile(r"  // Protocol check \(STRIP-BOARD-PROTOCOL\.md\).*?\n  function warnable\(s\)\{[^\n]*\n", re.S)
+FEED_JS = re.compile(r"  // Feed \(the running log.*?\n  // Feed end\n", re.S)
+FEED_CSS = re.compile(r"/\* feed: .*?/\* feed end \*/", re.S)
+FEED_HTML = re.compile(r'  <section class="feed".*?</section>', re.S)
 SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)
 
 
@@ -19,6 +22,12 @@ class Kit(unittest.TestCase):
         for page, b in zip(PAGES, blocks):
             self.assertEqual(len(b), 1, f"{page}: expected one rule block")
         self.assertEqual(blocks[0], blocks[1], "the strip rules differ between the two board pages")
+
+    def test_both_pages_carry_the_same_feed(self):
+        for part in (FEED_JS, FEED_CSS, FEED_HTML):
+            blocks = [part.findall((ASSETS / p).read_text()) for p in PAGES]
+            self.assertEqual([len(b) for b in blocks], [1, 1], f"expected one block of {part.pattern[:30]}")
+            self.assertEqual(blocks[0], blocks[1], "the feed differs between the two board pages")
 
     def test_page_scripts_parse(self):
         for p in PAGES:
