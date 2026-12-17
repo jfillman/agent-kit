@@ -30,7 +30,8 @@ Collections:
   - It replaces `meta/index` of v4, a list that had to be sent whole (about 1,300 tokens) for every change. See "Moving
     a board to v5".
 - `archive`: closed strips a week after their last change. The page moves them, up to 25 each time the owner opens it, so
-  it costs a session nothing. The Archive tab shows them.
+  it costs a session nothing. The Archive tab shows them. On an architect's board, `spec` strips stay: keep one per
+  spec, from `draft` to `done`, because its Specs card counts them.
 - `meta/board`: `{program, focus (one sentence), updated, session, session_started, session_ends, protocol: 5}`. `session` is set to "none (unwatched)" when no session owns the board. A session that stops writes a handoff file first and names its path in `session`.
 - `events`: the wake feed. The page writes one document per owner write (answer, done, note, needs-done, needs-note or
   new-strip) as `{at, strip, what, by:"owner"}`. An agent writes one whenever it writes something on this board that the
