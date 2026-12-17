@@ -278,7 +278,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   // States that close a strip. Anything else is still outstanding, so a new or misspelled state stays visible.
   var CLOSED = {
     issue: ["fixed","accepted","done","closed","resolved","verified","withdrawn","duplicate"],
-    work:  ["done","declined","withdrawn","superseded","cancelled"],
+    work:  ["done","closed","declined","withdrawn","superseded","cancelled"],
     yours: null, risk: null  // only "open" is open
   };
   function closed(s){ var c=CLOSED[s.kind]; if(c===null) return s.state!=="open"; return !!c && c.indexOf(s.state)>=0; }

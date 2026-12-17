@@ -858,11 +858,12 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   }
 
   // Closed strips leave for the archive a week after their last change. The page does it, so it costs a session nothing.
+  // Specs stay: the Specs card counts them from draft to done, and there are few.
   var tidied=false;
   function tidy(){
     if(tidied||!state.db) return; tidied=true;
     var old=Object.keys(state.strips).map(function(k){return state.strips[k];}).filter(function(s){
-      var t=isoTime(s.updated); return DONE_STATES.indexOf(s.state)>=0 && !needsOpen(s) && !isNaN(t) && Date.now()-t>7*864e5; }).slice(0,25);
+      var t=isoTime(s.updated); return s.kind!=="spec" && DONE_STATES.indexOf(s.state)>=0 && !needsOpen(s) && !isNaN(t) && Date.now()-t>7*864e5; }).slice(0,25);
     if(!old.length) return;
     state.db.doc("meta/tidy").acquire({holder:"tab-"+Math.random().toString(36).slice(2), ttlMs:120000}).then(function(l){
       if(!l.acquired) return;
