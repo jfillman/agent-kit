@@ -48,6 +48,14 @@ Collections:
   - `running`: `[{what, strip, model, pr?, started}]`, one entry per subagent actually running.
 
   The page shows "Running: n agents". It shows a red "Stalled?" banner when nothing is running, W strips are queued, and the heartbeat is more than 1h old.
+- `meta/board.agenda` is the session's own plan, drawn as the Agenda panel at the top of the page (2026-12-18):
+  `{updated, now: {what, strip?, url?, since?}, next: [{what, strip?, url?, why?}] (at most 5, in order),
+  waiting: [{what, on, strip?, url?, since?}]}`. "Waiting on you" is counted from the strips on the page and is never
+  written here, so it cannot drift from them. `url` is shown only when it starts with `https://`.
+  - Write it at session start, whenever the order of your work changes, and at each board check if `now` has moved.
+    `merge` the whole `agenda` field with real UTC `updated`.
+  - At wrap-up set `now` to nothing in hand and `next` to what the next session should pick up first.
+  - The page greys the panel when the heartbeat is more than 2h old or `session_ends` has passed, and says so.
 - `plan`: one document per spec series, `{id, title, order, spec_url, packages:[{id, title, state, wave?, pr?, strip?, note?}]}`.
   - A package's `state` is the status word on its card in the spec, unchanged (`proposal`, `not-started`, `in-progress`,
     `review`, `built`, `live`, `verified`, `done`, `blocked`, `owner`, `later`, `unverified`, `dropped`, `superseded`).

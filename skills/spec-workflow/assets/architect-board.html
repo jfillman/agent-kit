@@ -210,6 +210,27 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   .feed .flist{overflow-y:auto;overscroll-behavior:contain;padding-right:6px} .fday{position:sticky;top:0;z-index:1}
 }
 /* feed end */
+/* agenda: the session's own plan, from meta/board.agenda, at the top of the page. Same block on both boards. */
+.agenda{border:1px solid var(--rule-solid);background:var(--panel);padding:12px 14px;margin:0 0 18px}
+.agenda .ahd{display:flex;gap:12px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+.agenda .ahd h2{margin:0;font-size:1rem}
+.agenda .ahd .sub{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.agenda .agrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media (max-width:860px){ .agenda .agrid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:520px){ .agenda .agrid{grid-template-columns:1fr} }
+.agenda .acol h3{margin:0 0 6px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.agenda .acol ol,.agenda .acol ul{margin:0;padding-left:1.2em;display:grid;gap:5px;font-size:13.5px}
+.agenda .acol ul{list-style:none;padding-left:0}
+.agenda .anow{font-size:14.5px;font-weight:500;border-left:3px solid var(--link);padding-left:8px}
+.agenda .ameta{display:block;font-family:var(--mono);font-size:11.5px;color:var(--muted);font-weight:400;margin-top:2px}
+.agenda .awhy{display:block;font-size:12.5px;color:var(--muted)}
+.agenda .anum{font-size:1.6rem;font-weight:600;line-height:1}
+.agenda .anum.hot{color:var(--bad)}
+.agenda .aempty{color:var(--muted);font-size:13px}
+.agenda a.sid{font-family:var(--mono);font-size:12px;margin-right:4px}
+.agenda.stale{opacity:.55}
+.agenda .astale{font-family:var(--mono);font-size:12px;color:var(--bad)}
+/* agenda end */
 </style>
 
 <div class="wrap">
@@ -222,6 +243,8 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     <div class="counts" id="counts"></div>
     <div class="status" id="status" hidden></div>
   </header>
+
+  <section class="agenda" id="agenda" hidden aria-labelledby="h-agenda"></section>
 
   <section aria-labelledby="h-need">
     <div class="sec-head"><h2 id="h-need">Needs you</h2><span class="sub">Every question, decision and step from the architect that only you can take. Nothing else on this page needs you.</span></div>
@@ -594,6 +617,47 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
     }).catch(function(){ state.archive=[]; state.archiveLoading=false; render(); });
   }
 
+  // Agenda (meta/board.agenda = {updated, now:{what, strip?, url?, since?}, next:[{what, strip?, url?, why?}],
+  // waiting:[{what, on, strip?, url?, since?}]}). "Waiting on you" is counted from the strips, never written.
+  // Same block on both boards (test_kit.py).
+  var AGENDA_STALE_MS = 2*36e5;
+  function agendaRef(row, it){
+    if(it.strip){ var a=el("a","sid",it.strip); a.href="#strip-"+it.strip; row.appendChild(a); }
+    var u=safeUrl(it.url); if(u){ var l=el("a","sid",u.replace(/^https:\/\/github\.com\/[^/]+\//,"").replace("/pull/","#").replace("/issues/","#")); l.href=u; l.target="_blank"; l.rel="noopener"; row.appendChild(l); }
+  }
+  function renderAgenda(m, all){
+    var box=$("agenda"); box.textContent="";
+    var ag = m && m.agenda && typeof m.agenda==="object" ? m.agenda : null;
+    if(!state.loaded || !ag){ box.hidden=true; return; }
+    box.hidden=false;
+    var beat = m.heartbeat ? new Date(m.heartbeat).getTime() : 0;
+    var ended = m.session_ends && Date.now() > new Date(m.session_ends).getTime();
+    var stale = !beat || Date.now()-beat > AGENDA_STALE_MS || ended;
+    box.className = "agenda"+(stale?" stale":"");
+    var hd=el("div","ahd"); var h=el("h2",null,"Agenda"); h.id="h-agenda"; hd.appendChild(h);
+    hd.appendChild(el("span","sub", ag.updated ? ("set "+(age(ag.updated)||"just now")+" ago") : ""));
+    if(stale) hd.appendChild(el("span","astale", ended ? "the session has ended: this was its plan" : "no check-in for over 2h: this may be out of date"));
+    box.appendChild(hd);
+    var grid=el("div","agrid"); box.appendChild(grid);
+    function col(title){ var c=el("div","acol"); c.appendChild(el("h3",null,title)); grid.appendChild(c); return c; }
+    var now=col("Now");
+    if(ag.now && ag.now.what){ var d=el("div","anow"); d.appendChild(document.createTextNode(ag.now.what));
+      var mt=el("span","ameta"); agendaRef(mt, ag.now); if(ag.now.since) mt.appendChild(document.createTextNode("for "+(age(ag.now.since)||"<1m"))); d.appendChild(mt); now.appendChild(d); }
+    else now.appendChild(el("div","aempty","Nothing in hand."));
+    var nx=col("Next"); var list=(Array.isArray(ag.next)?ag.next:[]).filter(function(x){return x&&x.what;}).slice(0,5);
+    if(list.length){ var ol=el("ol"); list.forEach(function(it){ var li=el("li"); agendaRef(li, it); li.appendChild(document.createTextNode(it.what)); if(it.why) li.appendChild(el("span","awhy",it.why)); ol.appendChild(li); }); nx.appendChild(ol); }
+    else nx.appendChild(el("div","aempty","Nothing queued."));
+    var yc=col("Waiting on you"); var need=all.filter(needsYou).sort(byNeed);
+    var n=el("div","anum"+(need.length?" hot":""),String(need.length)); yc.appendChild(n);
+    if(need.length){ var ul=el("ul"); need.slice(0,3).forEach(function(s){ var li=el("li"); agendaRef(li,{strip:s.id}); li.appendChild(document.createTextNode(s.title||"")); ul.appendChild(li); }); yc.appendChild(ul); }
+    else yc.appendChild(el("div","aempty","Nothing."));
+    var wc=col("Waiting on others"); var w=(Array.isArray(ag.waiting)?ag.waiting:[]).filter(function(x){return x&&x.what;});
+    if(w.length){ var ul2=el("ul"); w.forEach(function(it){ var li=el("li"); agendaRef(li, it); li.appendChild(document.createTextNode(it.what));
+      li.appendChild(el("span","awhy",(it.on?"on "+it.on:"")+(it.since?" · "+(age(it.since)||"<1m"):""))); ul2.appendChild(li); }); wc.appendChild(ul2); }
+    else wc.appendChild(el("div","aempty","Nothing."));
+  }
+  // Agenda end
+
   // ---- Status line: meta/board.running [{what, strip?, model?, pr?, started}], meta/board.heartbeat (iso, each check).
   function safeUrl(u){ return (typeof u==="string" && u.indexOf("https://")===0) ? u : null; }
   function renderStatus(m, all){
@@ -895,6 +959,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
       if (a){ var stale = Date.now()-new Date(oldest).getTime() > 864e5; c("oldest waiting "+a, 1, stale?"stale":"hot"); counts.lastChild.firstChild.textContent="⏱"; } }
     TABS.forEach(function(t){ if(t.special||t.id==="closed"||t.id==="decided") return; c(t.label.toLowerCase(), all.filter(t.test).length, null); });
     renderStatus(m, all);
+    renderAgenda(m, all);
     renderProgress(all);
     renderPlan();
     $("waves-head").hidden = !(state.waves && Array.isArray(state.waves.waves) && state.waves.waves.length);
