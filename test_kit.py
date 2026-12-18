@@ -13,6 +13,9 @@ RULES = re.compile(r"  // Protocol check \(STRIP-BOARD-PROTOCOL\.md\).*?\n  func
 FEED_JS = re.compile(r"  // Feed \(the running log.*?\n  // Feed end\n", re.S)
 FEED_CSS = re.compile(r"/\* feed: .*?/\* feed end \*/", re.S)
 FEED_HTML = re.compile(r'  <section class="feed".*?</section>', re.S)
+AGENDA_JS = re.compile(r"  // Agenda \(meta/board\.agenda.*?\n  // Agenda end\n", re.S)
+AGENDA_CSS = re.compile(r"/\* agenda: .*?/\* agenda end \*/", re.S)
+AGENDA_HTML = re.compile(r'  <section class="agenda".*?</section>', re.S)
 SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)
 
 
@@ -28,6 +31,12 @@ class Kit(unittest.TestCase):
             blocks = [part.findall((ASSETS / p).read_text()) for p in PAGES]
             self.assertEqual([len(b) for b in blocks], [1, 1], f"expected one block of {part.pattern[:30]}")
             self.assertEqual(blocks[0], blocks[1], "the feed differs between the two board pages")
+
+    def test_both_pages_carry_the_same_agenda(self):
+        for part in (AGENDA_JS, AGENDA_CSS, AGENDA_HTML):
+            blocks = [part.findall((ASSETS / p).read_text()) for p in PAGES]
+            self.assertEqual([len(b) for b in blocks], [1, 1], f"expected one block of {part.pattern[:30]}")
+            self.assertEqual(blocks[0], blocks[1], "the agenda differs between the two board pages")
 
     def test_page_scripts_parse(self):
         for p in PAGES:
