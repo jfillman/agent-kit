@@ -54,6 +54,14 @@ A `###` that does not start with a package id is a plain sub-heading.
      `later`, `unverified`, `blocked`, `owner`, `dropped`, `superseded`.
    - `wave`: the delivery wave (`W3`). `strip`: the Strip Board strip that tracks it. `depends`: ids, comma separated.
      `pr`: the full URL of the pull request that built it; the page links to it.
+   - `checks`: the "Done when" a machine can confirm, as `;`-separated entries, each a CI job name
+     (`admission-policy`) or `<job>:<Go test name>` (`go:TestParseHeader`). No spaces. `verify_done.py SPEC.md
+     --checkout <clone> --json v.json` reads the latest completed runs on `main` of the repository named by `pr=`
+     (or `--repo`) and reports pass, fail or not-found per entry; a renamed or deleted test is not-found.
+     `build_spec.py SPEC.md OUT.html v.json` then marks a card "verified by CI <date>" when every entry passes,
+     "checks not yet verified" otherwise, and "claimed" on a `built` card with no `checks`. New specs use `checks`
+     from approval; older specs get it when touched. A live or manual line ("observed on the cluster") stays in
+     Evidence: `checks` covers only what CI shows.
 5. **Package body**: the fields above, in that order. A package that is not started may have only Repos, Depends on,
    Build and Done when. The builder accepts any Markdown here, so specs with other fields still build.
 6. **Status lives in the package line**, not in prose, so the table and the filters stay true. The Strip Board holds

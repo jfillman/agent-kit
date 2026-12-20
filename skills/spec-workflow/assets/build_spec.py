@@ -72,7 +72,7 @@ def parse(text):
             sub = {"title": title, "lines": [], "pkg": None}
             if m:
                 pid = m.group(1)
-                sub["pkg"] = {"id": pid, "name": re.sub(r"^\S+\s*(?:·|:|—|-)\s*", "", title, count=1), "status": "", "wave": "", "strip": "", "depends": "", "pr": ""}
+                sub["pkg"] = {"id": pid, "name": re.sub(r"^\S+\s*(?:·|:|—|-)\s*", "", title, count=1), "status": "", "wave": "", "strip": "", "depends": "", "pr": "", "checks": ""}
                 sub["id"] = slugify(pid, used)
             else:
                 sub["id"] = slugify(plain, used)
@@ -112,7 +112,7 @@ def chip(status):
     return f'<span class="chip {tone}" data-status="{html.escape(status)}">{html.escape(label)}</span>'
 
 
-def build(src, template):
+def build(src, template, verified=None):
     meta, lead, sections = parse(src)
     pkgs, nav, main = [], [], []
     for s in sections:
@@ -128,6 +128,13 @@ def build(src, template):
                 if p["wave"]: metas.append(f'<span class="tagm">wave {html.escape(p["wave"])}</span>')
                 if p["strip"]: metas.append(f'<span class="tagm">board {html.escape(p["strip"])}</span>')
                 if p["depends"]: metas.append(f'<span class="tagm">needs {html.escape(p["depends"].replace(",", ", "))}</span>')
+                v = (verified or {}).get("cards", {}).get(p["id"])
+                if p["checks"] and v and v.get("verified"):
+                    metas.append(f'<span class="tagm">verified by CI {html.escape((verified or {}).get("checked", ""))}</span>')
+                elif p["checks"]:
+                    metas.append('<span class="tagm">checks not yet verified</span>')
+                elif p["status"] == "built":
+                    metas.append('<span class="tagm">claimed</span>')
                 if re.match(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+$", p["pr"]):
                     repo, num = p["pr"].split("/")[4], p["pr"].rsplit("/", 1)[1]
                     content += f'<p><a href="{html.escape(p["pr"])}" target="_blank" rel="noopener">{html.escape(repo)}#{num}</a></p>'
@@ -186,6 +193,7 @@ if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
     src = open(sys.argv[1], encoding="utf-8").read()
     template = open(os.path.join(here, "spec-template.html"), encoding="utf-8").read()
-    page, stats = build(src, template)
+    verified = json.load(open(sys.argv[3], encoding="utf-8")) if len(sys.argv) > 3 else None  # verify_done.py --json
+    page, stats = build(src, template, verified)
     open(sys.argv[2], "w", encoding="utf-8").write(page)
     print(json.dumps(stats))
