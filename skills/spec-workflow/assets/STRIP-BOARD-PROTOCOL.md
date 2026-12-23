@@ -114,7 +114,9 @@ Common fields:
   - `needs.action`: one line, `Approve and merge <repo>#<n>`, plus any ordering ("after Y-37 is verified").
   - `needs.cmd`: the exact command, ready to paste:
     `gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <full sha of the head you checked>`,
-    optionally with `--delete-branch`; `-R` may stand for `--repo`. No other flags: `--squash` breaks the merge-commit
+    optionally with `--delete-branch`; `-R` may stand for `--repo`. Where the repository allows auto-merge, `--auto` may
+    be added: the owner enables it once at the pinned head, the session keeps the branch up to date, and GitHub merges
+    when the required checks are green. No other flags: `--squash` breaks the merge-commit
     history these repositories keep, and `--admin` bypasses the checks. The sha makes the merge refuse if anything was
     pushed after the check; when a new head is pushed, update the strip's sha after re-checking it. Several commands
     in one `cmd` only when they must run together, such as a tag (fetch, tag, push).
