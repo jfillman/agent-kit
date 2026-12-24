@@ -193,6 +193,22 @@ It applies to every session that works a board, architects and build managers al
   recorded on the strip, `session_ends` is moved, and the wrap-up cron is replaced with one at the new
   `session_ends` minus 2 h.
 
+## Shared host: heavy local jobs
+
+Sessions often share one machine with a local lab cluster (a VM or kind node that takes most of the machine's cores).
+Anything big on the host starves that cluster: its API server times out, controllers lose their leases and restart,
+and the restarts keep the load up after the job that started it has ended.
+
+- **While a lab cluster runs on the host, no session starts a heavy local job there:** a second cluster or container VM
+  (podman machine, kind, Docker Desktop), a benchmark, a load test, or a full test suite. Push and let CI run it, or
+  run only the one to three cases a change touches.
+- **Worker briefs say so.** A manager puts this rule in every brief, and a worker that needs a local cluster stops and
+  asks instead of starting one.
+- **Clean up.** A session that does start such a job, with the owner's yes, stops it (`podman machine stop`, delete the
+  cluster) as soon as it is done, and before it hands back.
+- **When the lab slows,** look at the host first (`ps -axo pcpu,rss,etime,command -r | head`), then ask the owning
+  session to stop what it started. Stop another session's program only with the owner's yes.
+
 ## Moving a board to v5
 
 `meta/board.protocol` says which version a board uses. The session that owns the board moves it, at its next start: write
