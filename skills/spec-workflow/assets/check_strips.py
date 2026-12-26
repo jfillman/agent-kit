@@ -28,7 +28,7 @@ MERGE_TITLE = re.compile(r"^Merge ([\w.-]+)#(\d+): \S")
 PR_URL = re.compile(r"^https://github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)$")
 SHA = re.compile(r"^[0-9a-f]{40}$")
 # The GitHub owner is never hardcoded: it is read from the strip's PR link, and the command must name the same one.
-MERGE_CMD_FORM = "gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <40-hex sha> [--delete-branch]"
+MERGE_CMD_FORM = "gh pr merge <n> --repo <owner>/<repo> [--auto] --merge --match-head-commit <40-hex sha> [--delete-branch]"
 SKEW = datetime.timedelta(minutes=2)
 
 
@@ -166,7 +166,7 @@ def _parse_merge_cmd(cmd):
             sha, i = rest[i + 1], i + 2
         elif flag == "--merge":
             merge, i = True, i + 1
-        elif flag == "--delete-branch":
+        elif flag in ("--delete-branch", "--auto"):
             i += 1
         else:
             return num, repo, f"needs.cmd has {flag!r}; the form is '{MERGE_CMD_FORM}'"

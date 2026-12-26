@@ -352,7 +352,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
   var MERGE_TITLE=/^Merge ([\w.-]+)#(\d+): \S/, PR_URL=/^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)\/pull\/(\d+)$/,
       PREFIX_KIND={A:["ask"],Y:["yours"],M:["mgr","message"],W:["work"],S:["spec"],P:["advice"],O:["owner"],C:["change"],R:["risk"],I:["issue"]},
       DONE_STATES=["done","closed","answered","withdrawn","superseded","declined","accepted","parked","cancelled","live","verified","fixed"],
-      MERGE_FORM="gh pr merge <n> --repo <owner>/<repo> --merge --match-head-commit <40-hex sha> [--delete-branch]";
+      MERGE_FORM="gh pr merge <n> --repo <owner>/<repo> [--auto] --merge --match-head-commit <40-hex sha> [--delete-branch]";
   function mergeCmd(cmd){
     var t=String(cmd||"").trim().split(/\s+/), r={};
     if (t.length<4||t[0]!=="gh"||t[1]!=="pr"||t[2]!=="merge"||!/^\d+$/.test(t[3])) { r.problem="needs.cmd must be '"+MERGE_FORM+"'"; return r; }
@@ -362,7 +362,7 @@ details.how code{font-family:var(--mono);font-size:.88em;background:var(--bg2);p
       if ((f==="--repo"||f==="-R")&&i+1<t.length){ r.repo=t[i+1]; i+=2; }
       else if (f==="--match-head-commit"&&i+1<t.length){ sha=t[i+1]; i+=2; }
       else if (f==="--merge"){ merge=true; i++; }
-      else if (f==="--delete-branch"){ i++; }
+      else if (f==="--delete-branch"||f==="--auto"){ i++; }
       else { r.problem="needs.cmd has '"+f+"'; the form is '"+MERGE_FORM+"'"; return r; }
     }
     if (!r.repo||r.repo.split("/").length!==2) r.problem="needs.cmd must name the repository as --repo <owner>/<repo>";

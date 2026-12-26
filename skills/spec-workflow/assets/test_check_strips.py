@@ -54,6 +54,16 @@ class MergeStrips(unittest.TestCase):
                                    cmd=f"gh pr merge 400 -R example-org/widgets --merge --delete-branch --match-head-commit {SHA}"))
         self.assertEqual(cs.problems(s, NOW), [])
 
+    def test_auto_merge_with_the_sha_pin_passes(self):
+        # A repository with auto-merge on: the owner enables it once at the reviewed head; GitHub merges when green.
+        s = merge_strip(needs=dict(merge_strip()["needs"],
+                                   cmd=f"gh pr merge 400 --repo example-org/widgets --auto --merge --match-head-commit {SHA}"))
+        self.assertEqual(cs.problems(s, NOW), [])
+
+    def test_auto_merge_still_needs_the_sha_pin(self):
+        s = merge_strip(needs=dict(merge_strip()["needs"], cmd="gh pr merge 400 --repo example-org/widgets --auto --merge"))
+        self.assertTrue(any("must pin --match-head-commit" in p for p in cs.problems(s, NOW)))
+
     def test_missing_sha_pin_is_caught(self):
         s = merge_strip(needs=dict(merge_strip()["needs"],
                                    cmd="gh pr merge 400 --repo example-org/widgets --merge --delete-branch"))
