@@ -1,6 +1,6 @@
 # agent-kit
 
-Two [Claude Code](https://claude.com/claude-code) skills for running a long software project with AI sessions: one
+Three [Claude Code](https://claude.com/claude-code) skills for running a long software project with AI sessions: one
 person decides, and several sessions do the work over weeks without losing the thread.
 
 - **`spec-sheet`** is a format for build specs. Work is cut into cards small enough for one pull request, each written
@@ -8,6 +8,8 @@ person decides, and several sessions do the work over weeks without losing the t
 - **`spec-workflow`** is a live board, the Strip Board, for the work itself. Every question, step and decision that needs
   the person is one strip on one page, and every session reads and writes the same board. It also builds the web page
   of a spec.
+- **`agent-role`** sets up and reviews a role that lasts for weeks: its charter, memory, handoff, hooks, scheduled jobs and
+  the review that keeps its memory good.
 
 Most of the rules exist because something went wrong without them: questions lost in chat, two sessions overwriting
 each other, a board read that cost 87,000 tokens.
@@ -24,6 +26,7 @@ each other, a board read that cost 87,000 tokens.
     git clone https://github.com/jfillman/agent-kit.git ~/projects/agent-kit
     ln -s ~/projects/agent-kit/skills/spec-workflow ~/.claude/skills/spec-workflow
     ln -s ~/projects/agent-kit/skills/spec-sheet ~/.claude/skills/spec-sheet
+    ln -s ~/projects/agent-kit/skills/agent-role ~/.claude/skills/agent-role
 
 Keep that checkout on `main`: whatever it has checked out is what every session loads. Work on changes in a separate
 worktree. To use the skills, ask a session to "load the spec-workflow and spec-sheet skills", and put that line in the
@@ -41,6 +44,7 @@ prompt you start each session with.
 | `skills/spec-workflow/assets/strip-board.html` | The page of a build manager's board |
 | `skills/spec-workflow/assets/architect-board.html` | The page of an architect's board, across several specs |
 | `skills/spec-workflow/assets/SPEC-FORMAT.md`, `build_spec.py`, `spec-template.html` | What the page builder reads, the builder and its page |
+| `skills/agent-role/SKILL.md`, `assets/charter-template.md` | How to set up and review a long-lived role, and a charter to start from |
 
 ## Change something
 
